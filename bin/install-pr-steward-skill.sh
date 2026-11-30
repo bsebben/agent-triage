@@ -1,8 +1,5 @@
 #!/bin/bash
-# Install the bundled pr-steward skill by symlinking it into ~/.claude/skills.
-#
-# The skill source lives in this checkout (skills/pr-steward), so `git pull` updates it. Off by
-# default — opt in by running this, or enable it from the dashboard's Integrations settings.
+# Symlink the bundled pr-steward skill into ~/.claude/skills so `git pull` updates it.
 
 set -e
 
@@ -16,7 +13,6 @@ installed() {
   [[ -L "$TARGET" && "$(readlink "$TARGET")" == "$SKILL_SRC" ]]
 }
 
-# --check: exit 0 if already installed, 1 otherwise. No side effects.
 if [[ "$1" == "--check" ]]; then
   installed
   exit $?

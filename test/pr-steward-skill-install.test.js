@@ -11,8 +11,7 @@ import { fileURLToPath } from "node:url";
 
 const REPO_ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 
-// The scripts locate the skill relative to their own path, so each test runs a throwaway copy of
-// the checkout against a throwaway $HOME — the real skills/pr-steward/gates.txt is never touched.
+// Each test runs a throwaway checkout copy against a throwaway $HOME so the real gates.txt is never touched.
 let checkout;
 let home;
 let target;
@@ -29,7 +28,8 @@ beforeEach(() => {
   mkdirSync(home, { recursive: true });
   for (const f of ["install-pr-steward-skill.sh", "uninstall-pr-steward-skill.sh"]) {
     const dest = join(checkout, "bin", f);
-    try { cpSync(join(REPO_ROOT, "bin", f), dest); execFileSync("chmod", ["+x", dest]); } catch { /* red phase: scripts not written yet */ }
+    cpSync(join(REPO_ROOT, "bin", f), dest);
+    execFileSync("chmod", ["+x", dest]);
   }
   cpSync(join(REPO_ROOT, "skills/pr-steward"), join(checkout, "skills/pr-steward"), { recursive: true });
   rmSync(join(checkout, "skills/pr-steward/gates.txt"), { force: true });

@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createContext, runInContext } from "node:vm";
 
-// Same approach as pulls-badge.test.js: evaluate the browser script as loaded, in a sandbox.
 const src = readFileSync(new URL("../public/actions.js", import.meta.url), "utf-8");
 const sandbox = createContext({});
 const { prActions, isActionAvailable } = runInContext(`${src}\n({ prActions, isActionAvailable })`, sandbox);

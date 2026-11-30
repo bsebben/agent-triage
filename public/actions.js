@@ -95,8 +95,7 @@ const prActions = [
   },
 ];
 
-// An action with `onlyBuckets` is offered only for PRs found in one of those pulls buckets
-// (mine / reviews / assigned / merged); every other action is offered everywhere.
+// `onlyBuckets` limits an action to PRs found in those pulls buckets (mine/reviews/assigned/merged).
 function isActionAvailable(action, bucket) {
   return !action.onlyBuckets || action.onlyBuckets.includes(bucket);
 }

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Remove the pr-steward symlink from ~/.claude/skills. Leaves skills/pr-steward/gates.txt alone.
+# Removes only the symlink; the user-owned skills/pr-steward/gates.txt is left alone.
 
 set -e
 
