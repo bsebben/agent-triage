@@ -7,10 +7,11 @@ function findPrByUrl(url) {
   const pulls = state.pulls || { mine: [], reviews: [], merged: [], assigned: [] };
   // `assigned` is searched separately and isn't a subset of the truncated `reviews` list,
   // so a directly-requested PR can be rendered without appearing in any other bucket.
-  for (const list of [pulls.mine, pulls.reviews, pulls.merged, pulls.assigned || []]) {
+  const buckets = { mine: pulls.mine, reviews: pulls.reviews, merged: pulls.merged, assigned: pulls.assigned || [] };
+  for (const [bucket, list] of Object.entries(buckets)) {
     for (const group of list) {
       for (const pr of group.prs) {
-        if (pr.url === url) return { item: pr, repo: group.repo };
+        if (pr.url === url) return { item: pr, repo: group.repo, bucket };
       }
     }
   }
@@ -78,8 +79,8 @@ function renderDirectoryPicker() {
   `;
 }
 
-function renderDrawerContent(item, type, repo) {
-  const actions = type === "pr" ? prActions : ticketActions;
+function renderDrawerContent(item, type, repo, bucket) {
+  const actions = type === "pr" ? prActions.filter((a) => isActionAvailable(a, bucket)) : ticketActions;
   const title = type === "pr"
     ? `<span class="drawer-title-key">#${item.number}</span> ${escapeHtml(item.title)}`
     : `<span class="drawer-title-key">${escapeHtml(item.key)}</span> ${escapeHtml(item.summary)}`;
@@ -150,13 +151,13 @@ async function loadDirectoryOptions(ticketKey, expectedDrawerEl) {
   }
 }
 
-function openActionDrawer(item, type, repo) {
+function openActionDrawer(item, type, repo, bucket) {
   if (closeDrawer) closeDrawer();
 
   drawerEl = document.createElement("div");
   drawerEl.className = "action-drawer";
   drawerEl.dataset.type = type;
-  drawerEl.innerHTML = renderDrawerContent(item, type, repo);
+  drawerEl.innerHTML = renderDrawerContent(item, type, repo, bucket);
 
   const directoryOptionsLoaded = type === "ticket" ? loadDirectoryOptions(item.key, drawerEl) : null;
 
@@ -228,7 +229,7 @@ function openActionDrawerFromBtn(btn) {
   const key = btn.dataset.ticketKey;
   if (url) {
     const found = findPrByUrl(url);
-    if (found) openActionDrawer(found.item, "pr", found.repo);
+    if (found) openActionDrawer(found.item, "pr", found.repo, found.bucket);
     return;
   }
   if (key) {
