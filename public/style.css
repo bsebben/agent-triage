@@ -1081,7 +1081,9 @@ body.shift-held .row-workspace-link.closable .pill-label-dangerous { display: in
 
 @container (max-width: 720px) {
   .pulls-table, .pulls-table tbody { display: block; }
-  .pulls-table .pull-row:has(.pull-reviews) {
+  /* Merged rows (deploy dots, no reviewer cell) are grids too, so they fill the width like the others. */
+  .pulls-table .pull-row:has(.pull-reviews),
+  .pulls-table .pull-row:has(.pull-deploy) {
     display: grid;
     grid-template-columns: auto auto minmax(0, 1fr) auto minmax(32px, auto);
     align-items: center;
@@ -1089,10 +1091,13 @@ body.shift-held .row-workspace-link.closable .pill-label-dangerous { display: in
     border-radius: 6px;
     background: color-mix(in srgb, var(--text-dim) 9%, transparent);
   }
-  .pulls-table .pull-row:has(.pull-reviews):hover { background: color-mix(in srgb, var(--text-dim) 16%, transparent); }
+  .pulls-table .pull-row:has(.pull-deploy) { grid-template-columns: minmax(0, 1fr) auto minmax(32px, auto); }
+  .pulls-table .pull-row:has(.pull-reviews):hover,
+  .pulls-table .pull-row:has(.pull-deploy):hover { background: color-mix(in srgb, var(--text-dim) 16%, transparent); }
   .pulls-table .pull-row-mergeable:has(.pull-reviews) { background: color-mix(in srgb, var(--clr-completion) 24%, transparent); }
   .pulls-table .pull-row-mergeable:has(.pull-reviews):hover { background: color-mix(in srgb, var(--clr-completion) 32%, transparent); }
-  .pulls-table .pull-row:has(.pull-reviews) > td { background: none; border-radius: 0; }
+  .pulls-table .pull-row:has(.pull-reviews) > td,
+  .pulls-table .pull-row:has(.pull-deploy) > td { background: none; border-radius: 0; }
   .pulls-table .pull-row td { grid-row: 1; width: auto; }
   .pulls-table .pull-row:has(.pull-reviews) > .pull-status { align-self: center; padding: 9px 4px 0 10px; }
   .pulls-table .pull-row:has(.pull-reviews) > .pull-title { grid-row: 2; grid-column: 2 / 5; padding-top: 4px; }

@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.69.1] - 2026-11-30
+
+### Fixed
+
+- On a narrow panel, Merged tab PR cards now fill the full width like the other PR cards: the title expands to fill the space and the action button stays pinned to the right edge, whether or not the card has a workspace pill.
+
 ## [1.69.0] - 2026-11-23
 
 ### Changed
