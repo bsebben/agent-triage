@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.70.0] - 2026-11-30
+
+### Added
+
+- **PR steward skill** integration (Settings → Integrations): symlinks the bundled `pr-steward` skill into `~/.claude/skills`. It watches an open PR and fixes CI failures, resolves mechanical conflicts, and addresses blocker and major review findings, then keeps monitoring. It never merges or marks a PR ready. Your approval-gate list lives in a gitignored `skills/pr-steward/gates.txt`, which the installer never overwrites.
+- **Autopilot** PR action, offered on your own PRs, starts that skill on the PR.
+
+### Removed
+
+- The separate Fix CI, Update from main and Address review comments PR actions, replaced by Autopilot.
+
 ## [1.69.1] - 2026-11-30
 
 ### Fixed
