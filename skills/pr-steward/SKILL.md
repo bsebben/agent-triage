@@ -1,0 +1,102 @@
+---
+name: pr-steward
+description: Watch one of my open PRs for up to 24 hours and handle CI failures, review comments, merge conflicts and staying current with the base branch. Use when I say "steward this PR", "watch this PR", "babysit this PR", or right after drafting a PR. Accepts a PR URL or number; defaults to the current branch's PR.
+---
+
+# PR Steward
+
+Watches a PR of mine and keeps it moving until it merges, closes or the watch window is up. It never merges and never marks a PR ready.
+
+## Arguments
+
+- `<PR url | number>` — optional; defaults to the current branch's PR (`gh pr view`).
+- `--for <hours>` — watch window, default 24.
+- `stop` — stop the watch for this PR (TaskStop the monitor, say so).
+- `status` — one-line state: time left, open failures, open threads, attempts used.
+- `--once` — one sweep only, no watcher.
+
+## Hard rules
+
+- Only PRs authored by me (`gh pr view --json author` equals `gh api user --jq .login`). Anything else: stop and say so.
+- Never merge, never `gh pr ready`, never `gh pr create`. The PR stays a draft until I promote it.
+- Push only as `git push origin <branch>`. No `-u`. `--force-with-lease` only right after a rebase this skill did, on this PR's branch.
+- Never touch the default branch. Never edit agent config or CI workflow files to make a check pass.
+- Reply on GitHub when addressing review feedback (see Comments). Keep replies to one or two lines.
+- Fail safe: when unsure whether something is a real failure, a gate, or a judgment call, report it and wait. Never push a speculative fix.
+
+## 1. Resolve and set up
+
+1. Resolve the PR: `gh pr view <arg> --json number,url,headRefName,baseRefName,state,author,isDraft`. Must be `OPEN` and mine.
+2. Locate the branch. If this session's checkout is already `headRefName`, use it. Otherwise find a worktree with `git worktree list --porcelain`. If there is none, `git fetch origin <branch>` then `git worktree add <path> <branch>` (no `-b`), then `EnterWorktree --path` on it. Never `cd`; use `git -C`.
+3. Record the start time and deadline (`now + --for`). Keep per-failure attempt counts for this watch.
+4. Arm the watcher first, then sweep (so nothing is missed between the two):
+
+```
+Monitor(
+  command: "bash ~/.claude/skills/pr-steward/scripts/watch.sh <owner/repo> <pr> <deadline-epoch>",
+  description: "PR <n> events (CI, comments, conflicts)",
+  timeout_ms: 1800000)
+```
+
+The watcher stays silent on everything that exists when it starts. Monitor caps one arm at 30 minutes: when it expires and the deadline has not passed, re-arm with the same arguments (its state persists, so nothing is replayed).
+
+5. Initial sweep. Detect in parallel: gather conflict/behind state, failing checks and unresolved review findings in one batch of read-only calls. Then execute serially (see Order of work).
+
+## Order of work
+
+Detection is parallel and read-only; changes are serial because they all land on one branch.
+
+1. Detect: conflicts/behind, failing checks, unresolved review findings, all at once.
+2. For each review finding you are not already confident about, spawn an independent verifier subagent given only the finding, the diff and the surrounding code, not your own verdict. If it agrees with you, confidence is high and you act. If it disagrees, confidence is mixed: report it and wait.
+3. Execute in order: resolve conflicts first (they move review line anchors), then fix CI and review findings, then push once and reply on the threads.
+4. If nothing needs doing, just keep monitoring.
+
+## 2. Events from the watcher
+
+| Line | Meaning | Action |
+|---|---|---|
+| `CI GATE <name>` | Check listed in `gates.txt` | Ignore. Treat as pending on review. |
+| `CI GATE? <name>` | Probably a gate (name looks like one, or no description) | Apply the evidence rule once. If no concrete cause, report it as an unknown gate and ask whether to add it to `gates.txt`. |
+| `CI FAIL <name>` | Real-looking failure | Fix per below. |
+| `CI_SETTLED` | Nothing pending | Summarize: what is green, what is gate-pending, what is blocked. |
+| `COMMENT <id> <author> <where>: <text>` | New review comment, review or PR comment | Handle per Comments. |
+| `CONFLICT` / `BEHIND` | Base moved | Update from base per below. |
+| `MERGED` / `CLOSED` | Done | Summarize, stop, suggest `ExitWorktree` and cleaning up the worktree. |
+| `EXPIRED` | Watch window up | Summarize open items, stop. |
+
+### CI failures
+
+Evidence rule: only a failure whose logs name a concrete cause (failing test, lint or type error, compile error) that traces to files in the diff is fixable. Anything else is "unknown": report once, treat as pending, do not retry.
+
+1. Read the failing job's log (`gh run view --log-failed`, or the CI provider's build page for external checks).
+2. A flake or infrastructure error (timeout, runner lost, network): re-run once. A second failure of the same check is a real finding.
+3. A real cause: fix in the worktree, run the affected tests, commit in the repo's commit style, then push.
+4. Maximum 2 attempts per distinct failure (same check name and same error). After that: report `blocked`, send a `PushNotification` if available, stop trying that failure.
+5. If a local pre-push review tool is on `PATH`, run it before pushing a code change and fix its blockers and majors first. If none is installed, skip silently.
+
+### Comments
+
+Only unresolved Blocker and Major findings are worked. Minor findings and nits are listed in one summary reply and left untouched, unless the fix is tiny and clearly correct.
+
+1. Read the thread in context (`gh api repos/<repo>/pulls/<n>/comments`). Skip threads already resolved or already replied to by me.
+2. Valid, with a clear and small fix (rename, typo, missing test, missing null check): make the change, then reply with the commit short SHA (`gh api repos/<repo>/pulls/<n>/comments/<id>/replies`), then resolve the thread (`resolveReviewThread` GraphQL mutation).
+3. Clearly not valid (the finding is factually wrong about the code, or already handled): make no code change; reply with the reasoning in one or two lines, and leave the thread open for the reviewer to resolve.
+4. Design disagreements, large changes, or anything where validity is a judgment call or confidence is mixed: do not edit and do not reply. Report it in the session with a proposed response and wait. A pending-review 422 on `/replies` means the pending review must be deleted first.
+5. Automated reviewer findings: treat Major and Blocker as real work. Treat Minor as optional.
+6. Group several comments from one round into a single commit and push.
+
+### Update from base (`CONFLICT` / `BEHIND`)
+
+1. Fetch. If the PR has no reviews yet and only I have pushed to the branch, rebase onto the base (linear history); otherwise merge the base in (keeps approvals). Never force-push a branch that already has reviews.
+2. Resolve mechanical conflicts (imports, adjacent edits, lockfiles, generated files, changelog and version lines). Anything where the two sides change logic differently: stop, report the conflicting hunks, wait.
+3. Run the affected tests, push (`--force-with-lease` after a rebase only).
+
+## 3. Reporting
+
+- One short line per action taken ("Fixed lint in `x.ts`, pushed abc123", "Replied to @user, thread resolved").
+- On `blocked` or needs-human: `PushNotification` (if available) with the PR number and the one-line reason, then keep watching unrelated events.
+- `status` and the final summary list: time left, actions taken, items waiting on me.
+
+## Related
+
+- `gates.txt` (next to this file, never committed) lists approval-gate checks (never fixed). Add a line when a new gate is confirmed. `gates.example.txt` is the template.
