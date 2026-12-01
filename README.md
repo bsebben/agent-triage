@@ -103,18 +103,27 @@ To close that gap, enable **Worktree indicator hook** under Settings → Integra
 
 **Best practice:** `cd` is only reliably tracked before a session starts (open the pane there, or `cd` before launching the agent) — treat it as a launch-time decision, not a mid-session one. Once a session is running, use `EnterWorktree`/`ExitWorktree` to switch worktrees, not `cd`. A `cd` run through the agent's shell tool only moves that tool's own subprocess; it doesn't relocate the session's actual working context (file resolution, memory/plans, and worktree registration all stay where they were), so the dashboard correctly ignores it rather than showing a move that didn't really happen. If the goal is working in a different, unrelated directory rather than isolating within the same repo, open a new pane or session there instead of asking a running one to relocate.
 
-### Autopilot and the skill marketplace
+### Autopilot, Explain it and the skill marketplace
 
 On your own open PRs, the action drawer offers **Autopilot**, which starts the `pr-steward` skill in a new session. The skill watches the PR for up to 24 hours: it fixes CI failures that trace to your diff, resolves mechanical merge conflicts, addresses blocker and major review findings it's confident about, pushes, replies on the threads, and asks you when something is ambiguous. It never merges and never marks a PR ready for review.
 
-The skill ships in the `agent-triage` plugin of this repo's own marketplace (`.claude-plugin/marketplace.json`, plugins under `plugins/`). The first time you click Autopilot without it installed, a dialog offers to install it by running:
+On any PR, **Explain it** starts the `pr-explain` skill: a short briefing to start a review from, covering what the PR does, why, how, its impact, whether the description matches the diff, and the evidence it works.
+
+These skills ship in the `agent-triage` plugin of this repo's own marketplace (`.claude-plugin/marketplace.json`, plugins under `plugins/`), along with `triage-tasks`, which manages the Tasks tab's list from any Claude Code session (`/agent-triage:triage-tasks`). The first time you click Autopilot or Explain it without the plugin installed, a dialog offers to install it by running:
 
 ```bash
 claude plugin marketplace add bsebben/agent-triage
 claude plugin install agent-triage@agent-triage
 ```
 
-Click Autopilot again once it's installed; new sessions pick the plugin up, and a session that was already open needs `/reload-plugins`. List your approval-gate checks (ones that go red until a code owner approves, which the skill should never try to fix) in `gates.txt` inside the plugin's data directory (`~/.claude/plugins/data/<plugin id>/`), one glob per line; it survives updates. Set `AGENT_TRIAGE_MARKETPLACE_SOURCE` to a local checkout path to test unpublished plugin changes.
+Claude Code caches an installed plugin at the commit it was installed from and doesn't refresh it on its own, so a plugin installed before a skill was added won't have it. When that's the case, the dialog offers to update instead, by running:
+
+```bash
+claude plugin marketplace update agent-triage
+claude plugin update agent-triage@agent-triage
+```
+
+Click the action again once it's installed; new sessions pick the plugin up, and a session that was already open needs `/reload-plugins`. List your approval-gate checks (ones that go red until a code owner approves, which the skill should never try to fix) in `gates.txt` inside the plugin's data directory (`~/.claude/plugins/data/<plugin id>/`), one glob per line; it survives updates. Set `AGENT_TRIAGE_MARKETPLACE_SOURCE` to a local checkout path to test unpublished plugin changes.
 
 Any action can use the same dialog for its own skill: add the plugin under `plugins/`, list it in the marketplace manifest and `src/skills.js`, and give the action `requires: "<skill id>"`.
 

@@ -44,8 +44,27 @@ describe("autopilot PR action", () => {
   it("is the only action that mentions or requires pr-steward", () => {
     for (const a of prActions.filter((x) => x.id !== "autopilot")) {
       assert.doesNotMatch(a.prompt(pr), /pr-steward/);
-      assert.equal(a.requires, undefined);
+      assert.notEqual(a.requires, "pr-steward");
     }
+  });
+});
+
+describe("explain PR action", () => {
+  const explain = prActions.find((a) => a.id === "explain");
+
+  it("starts the namespaced pr-explain skill on the PR url", () => {
+    assert.equal(explain.prompt(pr), "/agent-triage:pr-explain https://example.com/o/r/pull/7");
+  });
+
+  it("requires the pr-explain skill", () => {
+    assert.equal(explain.requires, "pr-explain");
+  });
+});
+
+describe("skill requirements", () => {
+  it("only autopilot and explain require a skill", () => {
+    const requiring = prActions.filter((a) => a.requires).map((a) => a.id);
+    assert.deepEqual([...requiring].sort(), ["autopilot", "explain"]);
   });
 });
 

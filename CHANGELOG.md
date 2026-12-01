@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.71.0] - 2026-12-01
+
+### Added
+
+- **pr-explain** skill in the `agent-triage` plugin carries the Explain it briefing, so it can also be run from any Claude Code session as `/agent-triage:pr-explain <PR>`.
+
+### Changed
+
+- The **Explain it** PR action now starts the pr-explain skill and, like Autopilot, offers to install the plugin when it's missing.
+- Skill-backed actions check that the installed `agent-triage` plugin actually ships the skill, and offer to update a plugin installed before it existed (such as a 1.70.0 install, which has no pr-explain). To update by hand: `claude plugin marketplace update agent-triage` then `claude plugin update agent-triage@agent-triage`.
+- The **triage-tasks** skill moved into the `agent-triage` plugin and is now invoked as `/agent-triage:triage-tasks`. Re-running `bin/install.sh` removes the old `~/.claude/commands` link to it, which no longer resolves.
+
 ## [1.70.0] - 2026-11-30
 
 ### Added

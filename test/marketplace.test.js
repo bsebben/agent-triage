@@ -44,6 +44,20 @@ describe("marketplace manifest", () => {
     }
   });
 
+  it("ships pr-explain, pr-steward and triage-tasks in the agent-triage plugin", () => {
+    const skills = readdirSync(join(ROOT, "plugins/agent-triage/skills")).sort();
+    assert.deepEqual(skills, ["pr-explain", "pr-steward", "triage-tasks"]);
+    assert.ok(!existsSync(join(ROOT, "skills/triage-tasks.md")), "triage-tasks lives only in the plugin");
+  });
+
+  it("gives pr-explain every section of the review-starter briefing", () => {
+    const text = readFileSync(join(ROOT, "plugins/agent-triage/skills/pr-explain/SKILL.md"), "utf-8");
+    for (const section of ["What it does", "Why", "How", "Impact", "Description vs. code", "Evidence it works", "Open questions"]) {
+      assert.ok(text.includes(section), `missing section: ${section}`);
+    }
+    assert.match(text, /walk .* through the files/i);
+  });
+
   // The term list is private, so it comes from the environment instead of this public repo.
   it("contains none of the terms in AGENT_TRIAGE_BANNED_TERMS", { skip: !process.env.AGENT_TRIAGE_BANNED_TERMS }, () => {
     const banned = new RegExp(process.env.AGENT_TRIAGE_BANNED_TERMS, "i");

@@ -17,7 +17,7 @@ import { buildConfigSchema } from "./config-schema.js";
 import { UpdateChecker } from "./update-checker.js";
 import { detectCmuxVersion } from "./cmux-version.js";
 import * as plugins from "./plugins.js";
-import { SKILLS, status as skillStatus, install as installSkill, manualCommands as skillManualCommands } from "./skills.js";
+import { SKILLS, status as skillStatus, install as installSkill, manualCommands as skillManualCommands, updateCommands as skillUpdateCommands } from "./skills.js";
 import { INTEGRATIONS, status as integrationStatus, enable as enableIntegration, disable as disableIntegration, isDecided as integrationIsDecided, dismiss as dismissIntegration } from "./integrations.js";
 import { refreshSession, refreshAll, refreshingIds } from "./refresh.js";
 import { startHeartbeat } from "./heartbeat.js";
@@ -320,13 +320,17 @@ const server = createServer(async (req, res) => {
 
     if (req.url === "/api/skills" && req.method === "GET") {
       const list = await Promise.all(
-        SKILLS.map(async (s) => ({
-          id: s.id,
-          name: s.name,
-          description: s.description,
-          installed: await skillStatus(s.id),
-          manualCommands: skillManualCommands(s.id),
-        }))
+        SKILLS.map(async (s) => {
+          const state = await skillStatus(s.id);
+          return {
+            id: s.id,
+            name: s.name,
+            description: s.description,
+            state,
+            installed: state === "installed",
+            manualCommands: state === "outdated" ? skillUpdateCommands(s.id) : skillManualCommands(s.id),
+          };
+        })
       );
       return jsonResponse(res, list);
     }
@@ -336,7 +340,7 @@ const server = createServer(async (req, res) => {
       const id = decodeURIComponent(skillInstallMatch[1]);
       if (!SKILLS.some((s) => s.id === id)) return jsonResponse(res, { ok: false, error: `Unknown skill: ${id}` }, 404);
       const result = await installSkill(id);
-      return jsonResponse(res, { ...result, installed: await skillStatus(id) });
+      return jsonResponse(res, { ...result, installed: (await skillStatus(id)) === "installed" });
     }
 
     if (req.url?.startsWith("/api/refresh/") && req.method === "POST") {
