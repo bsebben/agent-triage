@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const SKILL = join(fileURLToPath(new URL(".", import.meta.url)), "..", "skills/pr-steward");
+const SKILL = join(fileURLToPath(new URL(".", import.meta.url)), "..", "plugins/pr-steward/skills/pr-steward");
 
 const GH_STUB = `#!/bin/bash
 case "$1 $2" in
@@ -16,13 +16,14 @@ case "$1 $2" in
 esac
 `;
 
-function runWatch({ withGates }) {
+function runWatch({ withGates, gatesViaEnv = false }) {
   const root = mkdtempSync(join(tmpdir(), "pr-steward-watch-"));
   try {
     const skill = join(root, "skill");
     cpSync(SKILL, skill, { recursive: true });
     rmSync(join(skill, "gates.txt"), { force: true });
-    if (withGates) writeFileSync(join(skill, "gates.txt"), "unit-*\n");
+    const gatesPath = gatesViaEnv ? join(root, "elsewhere-gates.txt") : join(skill, "gates.txt");
+    if (withGates) writeFileSync(gatesPath, "unit-*\n");
     const bin = join(root, "bin");
     mkdirSync(bin);
     writeFileSync(join(bin, "gh"), GH_STUB);
@@ -33,7 +34,7 @@ function runWatch({ withGates }) {
     writeFileSync(join(state, "seeded"), "");
     const deadline = Math.floor(Date.now() / 1000) + 4;
     return spawnSync(join(skill, "scripts/watch.sh"), ["o/r", "1", String(deadline), "1"], {
-      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp },
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, ...(gatesViaEnv ? { PR_STEWARD_GATES: gatesPath } : {}) },
       encoding: "utf-8",
       timeout: 15000,
     });
@@ -51,6 +52,11 @@ describe("pr-steward watch.sh", () => {
 
   it("tags a failing check matching a gates.txt glob as a gate", () => {
     const r = runWatch({ withGates: true });
+    assert.match(r.stdout, /CI GATE unit-tests/);
+  });
+
+  it("reads the gate list from PR_STEWARD_GATES when set", () => {
+    const r = runWatch({ withGates: true, gatesViaEnv: true });
     assert.match(r.stdout, /CI GATE unit-tests/);
   });
 });

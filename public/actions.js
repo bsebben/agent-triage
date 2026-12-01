@@ -77,11 +77,9 @@ const prActions = [
     id: "autopilot",
     label: "Autopilot",
     onlyBuckets: ["mine"],
+    requires: "pr-steward",
     prompt: (pr) =>
-      `/pr-steward ${pr.url}\n\n` +
-      `If the pr-steward skill isn't installed, don't improvise a fix loop: do a ` +
-      `one-shot check of this PR's merge conflicts, CI status, and unresolved ` +
-      `review comments, report what you find, and make no changes. ` +
+      `/pr-steward:pr-steward ${pr.url}\n\n` +
       `Never merge the PR and never mark it ready for review.`,
   },
   {

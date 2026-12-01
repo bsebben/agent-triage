@@ -1,5 +1,0 @@
-# Checks that are approval gates, not builds. Never fixed, always treated as pending on review.
-# One glob per line; matched against the full check name. Add a line when a new gate is found.
-# Copy this file to gates.txt (the installer does it for you) and list your own gates there.
-# Example:
-# *-approval-gate

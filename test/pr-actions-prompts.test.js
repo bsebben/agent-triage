@@ -19,21 +19,25 @@ describe("autopilot PR action", () => {
     }
   });
 
-  it("starts the pr-steward skill on the PR url", () => {
-    assert.ok(autopilot.prompt(pr).startsWith("/pr-steward https://example.com/o/r/pull/7"));
+  it("starts the namespaced pr-steward skill on the PR url", () => {
+    assert.ok(autopilot.prompt(pr).startsWith("/pr-steward:pr-steward https://example.com/o/r/pull/7"));
   });
 
-  it("falls back to a read-only report when the skill is not installed", () => {
+  it("requires the pr-steward skill instead of carrying a fallback", () => {
+    assert.equal(autopilot.requires, "pr-steward");
+    assert.doesNotMatch(autopilot.prompt(pr), /isn't installed/i);
+  });
+
+  it("restates that it never merges or marks the PR ready", () => {
     const prompt = autopilot.prompt(pr);
-    assert.match(prompt, /isn't installed/i);
-    assert.match(prompt, /make no changes/i);
     assert.match(prompt, /never merge/i);
     assert.match(prompt, /mark.*ready for review/i);
   });
 
-  it("is the only prompt that mentions pr-steward", () => {
+  it("is the only action that mentions or requires pr-steward", () => {
     for (const a of prActions.filter((x) => x.id !== "autopilot")) {
       assert.doesNotMatch(a.prompt(pr), /pr-steward/);
+      assert.equal(a.requires, undefined);
     }
   });
 });

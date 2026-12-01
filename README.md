@@ -103,11 +103,20 @@ To close that gap, enable **Worktree indicator hook** under Settings → Integra
 
 **Best practice:** `cd` is only reliably tracked before a session starts (open the pane there, or `cd` before launching the agent) — treat it as a launch-time decision, not a mid-session one. Once a session is running, use `EnterWorktree`/`ExitWorktree` to switch worktrees, not `cd`. A `cd` run through the agent's shell tool only moves that tool's own subprocess; it doesn't relocate the session's actual working context (file resolution, memory/plans, and worktree registration all stay where they were), so the dashboard correctly ignores it rather than showing a move that didn't really happen. If the goal is working in a different, unrelated directory rather than isolating within the same repo, open a new pane or session there instead of asking a running one to relocate.
 
-### Autopilot and the PR steward skill
+### Autopilot and the skill marketplace
 
 On your own open PRs, the action drawer offers **Autopilot**, which starts the `pr-steward` skill in a new session. The skill watches the PR for up to 24 hours: it fixes CI failures that trace to your diff, resolves mechanical merge conflicts, addresses blocker and major review findings it's confident about, pushes, replies on the threads, and asks you when something is ambiguous. It never merges and never marks a PR ready for review.
 
-The skill ships in this repo (`skills/pr-steward/`) and is installed by enabling **PR steward skill** under Settings → Integrations, which symlinks it into `~/.claude/skills`. Without it, Autopilot falls back to a one-shot, read-only report. List your approval-gate checks (ones that go red until a code owner approves, which the skill should never try to fix) in `skills/pr-steward/gates.txt`: it's gitignored, seeded from `gates.example.txt`, and never overwritten or removed by install and uninstall. `bin/install-pr-steward-skill.sh`/`bin/uninstall-pr-steward-skill.sh` are directly runnable too. Moving or deleting this checkout after enabling means re-enabling it, since the symlink points inside it.
+The skill ships as a plugin in this repo's own marketplace (`.claude-plugin/marketplace.json`, plugins under `plugins/`). The first time you click Autopilot without it installed, a dialog offers to install it by running:
+
+```bash
+claude plugin marketplace add bsebben/agent-triage
+claude plugin install pr-steward@agent-triage
+```
+
+Click Autopilot again once it's installed; new sessions pick the plugin up, and a session that was already open needs `/reload-plugins`. List your approval-gate checks (ones that go red until a code owner approves, which the skill should never try to fix) in `gates.txt` inside the plugin's data directory (`~/.claude/plugins/data/<plugin id>/`), one glob per line; it survives updates. Set `AGENT_TRIAGE_MARKETPLACE_SOURCE` to a local checkout path to test unpublished plugin changes.
+
+Any action can use the same dialog for its own skill: add the plugin under `plugins/`, list it in the marketplace manifest and `src/skills.js`, and give the action `requires: "<skill id>"`.
 
 ## Tips for cmux
 

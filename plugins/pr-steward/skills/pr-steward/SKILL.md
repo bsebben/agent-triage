@@ -33,7 +33,7 @@ Watches a PR of mine and keeps it moving until it merges, closes or the watch wi
 
 ```
 Monitor(
-  command: "bash ~/.claude/skills/pr-steward/scripts/watch.sh <owner/repo> <pr> <deadline-epoch>",
+  command: "PR_STEWARD_GATES=${CLAUDE_PLUGIN_DATA}/gates.txt bash ${CLAUDE_PLUGIN_ROOT}/skills/pr-steward/scripts/watch.sh <owner/repo> <pr> <deadline-epoch>",
   description: "PR <n> events (CI, comments, conflicts)",
   timeout_ms: 1800000)
 ```
@@ -99,4 +99,4 @@ Only unresolved Blocker and Major findings are worked. Minor findings and nits a
 
 ## Related
 
-- `gates.txt` (next to this file, never committed) lists approval-gate checks (never fixed). Add a line when a new gate is confirmed. `gates.example.txt` is the template.
+- `${CLAUDE_PLUGIN_DATA}/gates.txt` lists approval-gate checks (never fixed). It is optional, user-owned and survives plugin updates. Create it when a new gate is confirmed, one glob per line. `gates.example.txt` next to this file is the template.

@@ -9,6 +9,7 @@ deadline=$3
 interval=${4:-60}
 
 here="$(cd "$(dirname "$0")/.." && pwd)"
+gates_file="${PR_STEWARD_GATES:-$here/gates.txt}"
 dir="${TMPDIR:-/tmp}/pr-steward/${repo//\//-}-$pr"
 mkdir -p "$dir"
 touch "$dir/checks" "$dir/comments" "$dir/status"
@@ -18,12 +19,12 @@ emit() { printf '%s\n' "$*"; }
 
 is_listed_gate() {
   local name=$1 pat
-  [ -r "$here/gates.txt" ] || return 1
+  [ -r "$gates_file" ] || return 1
   while IFS= read -r pat; do
     case "$pat" in '' | '#'*) continue ;; esac
     # shellcheck disable=SC2254
     case "$name" in $pat) return 0 ;; esac
-  done <"$here/gates.txt"
+  done <"$gates_file"
   return 1
 }
 

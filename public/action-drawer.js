@@ -169,6 +169,7 @@ function openActionDrawer(item, type, repo, bucket) {
       if (!action) return;
       const dangerous = e.shiftKey;
       const el = drawerEl;
+      if (action.requires && !(await ensureSkill(action.requires))) return;
       const body = {
         prompt: action.prompt(item),
         repo,

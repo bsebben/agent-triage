@@ -32,16 +32,6 @@ export const INTEGRATIONS = [
     installScript: "bin/install-worktree-hook.sh",
     uninstallScript: "bin/uninstall-worktree-hook.sh",
   },
-  {
-    id: "pr-steward-skill",
-    name: "PR steward skill",
-    description:
-      "Installs the pr-steward skill that the Autopilot PR action runs: it watches your open PR and handles CI failures, conflicts and review findings, then keeps monitoring.",
-    warning:
-      "Creates a symlink at ~/.claude/skills/pr-steward pointing into this checkout, which adds a skill to every Claude Code session on this machine. An existing ~/.claude/skills/pr-steward directory is backed up first and its gates.txt carried over.",
-    installScript: "bin/install-pr-steward-skill.sh",
-    uninstallScript: "bin/uninstall-pr-steward-skill.sh",
-  },
 ];
 
 function findIntegration(id) {

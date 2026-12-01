@@ -1,0 +1,12 @@
+{
+  "name": "agent-triage",
+  "owner": { "name": "Agent Triage" },
+  "description": "Claude Code skills that Agent Triage dashboard actions run.",
+  "plugins": [
+    {
+      "name": "pr-steward",
+      "source": "./plugins/pr-steward",
+      "description": "Watches one of your open PRs and handles CI failures, review findings and merge conflicts, then keeps monitoring. Never merges and never marks a PR ready."
+    }
+  ]
+}

@@ -17,6 +17,7 @@ import { buildConfigSchema } from "./config-schema.js";
 import { UpdateChecker } from "./update-checker.js";
 import { detectCmuxVersion } from "./cmux-version.js";
 import * as plugins from "./plugins.js";
+import { SKILLS, status as skillStatus, install as installSkill, manualCommands as skillManualCommands } from "./skills.js";
 import { INTEGRATIONS, status as integrationStatus, enable as enableIntegration, disable as disableIntegration, isDecided as integrationIsDecided, dismiss as dismissIntegration } from "./integrations.js";
 import { refreshSession, refreshAll, refreshingIds } from "./refresh.js";
 import { startHeartbeat } from "./heartbeat.js";
@@ -313,6 +314,29 @@ const server = createServer(async (req, res) => {
       } catch (err) {
         return jsonResponse(res, { ok: false, error: err.message }, 404);
       }
+    }
+
+    // --- Bundled skills API (see src/skills.js) ---
+
+    if (req.url === "/api/skills" && req.method === "GET") {
+      const list = await Promise.all(
+        SKILLS.map(async (s) => ({
+          id: s.id,
+          name: s.name,
+          description: s.description,
+          installed: await skillStatus(s.id),
+          manualCommands: skillManualCommands(s.id),
+        }))
+      );
+      return jsonResponse(res, list);
+    }
+
+    const skillInstallMatch = req.url?.match(/^\/api\/skills\/([^/]+)\/install$/);
+    if (skillInstallMatch && req.method === "POST") {
+      const id = decodeURIComponent(skillInstallMatch[1]);
+      if (!SKILLS.some((s) => s.id === id)) return jsonResponse(res, { ok: false, error: `Unknown skill: ${id}` }, 404);
+      const result = await installSkill(id);
+      return jsonResponse(res, { ...result, installed: await skillStatus(id) });
     }
 
     if (req.url?.startsWith("/api/refresh/") && req.method === "POST") {
