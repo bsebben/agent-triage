@@ -107,11 +107,11 @@ To close that gap, enable **Worktree indicator hook** under Settings → Integra
 
 On your own open PRs, the action drawer offers **Autopilot**, which starts the `pr-steward` skill in a new session. The skill watches the PR for up to 24 hours: it fixes CI failures that trace to your diff, resolves mechanical merge conflicts, addresses blocker and major review findings it's confident about, pushes, replies on the threads, and asks you when something is ambiguous. It never merges and never marks a PR ready for review.
 
-The skill ships as a plugin in this repo's own marketplace (`.claude-plugin/marketplace.json`, plugins under `plugins/`). The first time you click Autopilot without it installed, a dialog offers to install it by running:
+The skill ships in the `agent-triage` plugin of this repo's own marketplace (`.claude-plugin/marketplace.json`, plugins under `plugins/`). The first time you click Autopilot without it installed, a dialog offers to install it by running:
 
 ```bash
 claude plugin marketplace add bsebben/agent-triage
-claude plugin install pr-steward@agent-triage
+claude plugin install agent-triage@agent-triage
 ```
 
 Click Autopilot again once it's installed; new sessions pick the plugin up, and a session that was already open needs `/reload-plugins`. List your approval-gate checks (ones that go red until a code owner approves, which the skill should never try to fix) in `gates.txt` inside the plugin's data directory (`~/.claude/plugins/data/<plugin id>/`), one glob per line; it survives updates. Set `AGENT_TRIAGE_MARKETPLACE_SOURCE` to a local checkout path to test unpublished plugin changes.

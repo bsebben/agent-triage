@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const SKILL = join(fileURLToPath(new URL(".", import.meta.url)), "..", "plugins/pr-steward/skills/pr-steward");
+const SKILL = join(fileURLToPath(new URL(".", import.meta.url)), "..", "plugins/agent-triage/skills/pr-steward");
 
 const GH_STUB = `#!/bin/bash
 case "$1 $2" in

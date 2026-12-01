@@ -21,9 +21,9 @@ export const SKILLS = [
     name: "PR steward",
     description:
       "Watches one of your open PRs and handles CI failures, review findings and merge conflicts, then keeps monitoring. It never merges and never marks a PR ready for review.",
-    plugin: "pr-steward",
+    plugin: "agent-triage",
     marketplace: MARKETPLACE,
-    invoke: "/pr-steward:pr-steward",
+    invoke: "/agent-triage:pr-steward",
   },
 ];
 

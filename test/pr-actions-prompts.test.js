@@ -20,7 +20,7 @@ describe("autopilot PR action", () => {
   });
 
   it("starts the namespaced pr-steward skill on the PR url", () => {
-    assert.ok(autopilot.prompt(pr).startsWith("/pr-steward:pr-steward https://example.com/o/r/pull/7"));
+    assert.ok(autopilot.prompt(pr).startsWith("/agent-triage:pr-steward https://example.com/o/r/pull/7"));
   });
 
   it("requires the pr-steward skill instead of carrying a fallback", () => {

@@ -4,9 +4,9 @@
   "description": "Claude Code skills that Agent Triage dashboard actions run.",
   "plugins": [
     {
-      "name": "pr-steward",
-      "source": "./plugins/pr-steward",
-      "description": "Watches one of your open PRs and handles CI failures, review findings and merge conflicts, then keeps monitoring. Never merges and never marks a PR ready."
+      "name": "agent-triage",
+      "source": "./plugins/agent-triage",
+      "description": "Skills that Agent Triage dashboard actions run. Includes pr-steward, which watches one of your open PRs and handles CI failures, review findings and merge conflicts without ever merging or marking it ready."
     }
   ]
 }

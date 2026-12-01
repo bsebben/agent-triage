@@ -1,4 +1,0 @@
-{
-  "name": "pr-steward",
-  "description": "Watches one of your open PRs and handles CI failures, review findings and merge conflicts, then keeps monitoring. Never merges and never marks a PR ready."
-}
