@@ -62,6 +62,15 @@ COMMANDS_DIR="${HOME}/.claude/commands"
 
 if [[ -d "$SKILLS_DIR" ]]; then
   mkdir -p "$COMMANDS_DIR"
+  # A skill that moved into the plugin (or was removed) would otherwise leave its link dangling.
+  SKILLS_REAL="$(cd "$SKILLS_DIR" && pwd)"
+  for link in "$COMMANDS_DIR"/*.md; do
+    [[ -L "$link" && ! -e "$link" ]] || continue
+    link_dir="$(cd "$(dirname "$(readlink "$link")")" 2>/dev/null && pwd)" || continue
+    [[ "$link_dir" == "$SKILLS_REAL" ]] || continue
+    rm "$link"
+    echo "Removed stale skill link: $(basename "$link")"
+  done
   for skill in "$SKILLS_DIR"/*.md; do
     [[ -f "$skill" ]] || continue
     name="$(basename "$skill")"

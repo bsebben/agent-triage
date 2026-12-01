@@ -3,6 +3,8 @@
 // Skills that actions depend on, shipped as plugins from this repo's own marketplace.
 // Status uses `claude plugin list --json` because Claude Code's state files aren't a documented interface.
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
@@ -25,6 +27,15 @@ export const SKILLS = [
     marketplace: MARKETPLACE,
     invoke: "/agent-triage:pr-steward",
   },
+  {
+    id: "pr-explain",
+    name: "PR explain",
+    description:
+      "Explains a PR as a starting point for a review: what it does, why, how, its impact, whether the description matches the code, and the evidence it works.",
+    plugin: "agent-triage",
+    marketplace: MARKETPLACE,
+    invoke: "/agent-triage:pr-explain",
+  },
 ];
 
 function findSkill(id) {
@@ -46,21 +57,53 @@ export function manualCommands(id, source = marketplaceSource()) {
   ];
 }
 
-// Any failure reads as not installed: "can't confirm" and "missing" call for the same UI.
+export function updateCommands(id) {
+  const skill = findSkill(id);
+  return [
+    `claude plugin marketplace update ${skill.marketplace}`,
+    `claude plugin update ${skill.plugin}@${skill.marketplace}`,
+  ];
+}
+
+// "installed" | "outdated" | "missing". Any failure reads as missing: "can't confirm" and "missing" call for the same UI.
+// "outdated" means the plugin is enabled but its cached copy predates this skill: Claude Code caches plugins per
+// commit and never refreshes them on its own, and re-running install doesn't pull a newer commit.
 export async function status(id, { execFileFn } = {}) {
   const skill = findSkill(id);
   try {
     const { stdout } = await run(["plugin", "list", "--json"], execFileFn);
     const plugins = JSON.parse(stdout);
     const wanted = `${skill.plugin}@${skill.marketplace}`;
-    return Array.isArray(plugins) && plugins.some((p) => p.id === wanted && p.enabled);
+    const plugin = Array.isArray(plugins) && plugins.find((p) => p.id === wanted && p.enabled);
+    if (!plugin) return "missing";
+    if (plugin.installPath && !existsSync(join(plugin.installPath, "skills", skill.id, "SKILL.md"))) return "outdated";
+    return "installed";
   } catch {
-    return false;
+    return "missing";
   }
+}
+
+async function update(skill, execFileFn) {
+  const commands = updateCommands(skill.id);
+  try {
+    await run(["plugin", "marketplace", "update", skill.marketplace], execFileFn);
+    await run(["plugin", "update", `${skill.plugin}@${skill.marketplace}`], execFileFn);
+  } catch (err) {
+    return { ok: false, error: err.stderr?.trim() || err.message, manualCommands: commands };
+  }
+  if ((await status(skill.id, { execFileFn })) !== "installed") {
+    return {
+      ok: false,
+      error: `Updated, but the installed ${skill.plugin} plugin still doesn't include the ${skill.name} skill.`,
+      manualCommands: commands,
+    };
+  }
+  return { ok: true, manualCommands: commands };
 }
 
 export async function install(id, { execFileFn, source = marketplaceSource() } = {}) {
   const skill = findSkill(id);
+  if ((await status(id, { execFileFn })) === "outdated") return update(skill, execFileFn);
   const commands = manualCommands(id, source);
   try {
     try {
@@ -72,7 +115,7 @@ export async function install(id, { execFileFn, source = marketplaceSource() } =
     const pluginId = `${skill.plugin}@${skill.marketplace}`;
     await run(["plugin", "install", pluginId], execFileFn);
     // Installing a plugin that was previously disabled leaves it disabled.
-    if (!(await status(id, { execFileFn }))) {
+    if ((await status(id, { execFileFn })) === "missing") {
       const enableCommand = `claude plugin enable ${pluginId}`;
       try {
         await run(["plugin", "enable", pluginId], execFileFn);
