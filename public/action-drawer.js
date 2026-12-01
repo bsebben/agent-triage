@@ -169,7 +169,14 @@ function openActionDrawer(item, type, repo, bucket) {
       if (!action) return;
       const dangerous = e.shiftKey;
       const el = drawerEl;
-      if (action.requires && !(await ensureSkill(action.requires))) return;
+      if (action.requires) {
+        // The status check takes seconds; a second click in that window would dispatch twice.
+        if (btn.disabled) return;
+        btn.disabled = true;
+        const ready = await ensureSkill(action.requires);
+        btn.disabled = false;
+        if (!ready || drawerEl !== el) return;
+      }
       const body = {
         prompt: action.prompt(item),
         repo,

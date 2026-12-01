@@ -1,12 +1,7 @@
 // src/skills.js
 //
-// Registry of Claude Code skills that Agent Triage actions depend on, shipped
-// as plugins from this repo's own marketplace (.claude-plugin/marketplace.json).
-// An action declares `requires: "<id>"`; the client asks /api/skills whether
-// that skill is installed and offers a one-click install if it isn't.
-//
-// Status is read live from `claude plugin list --json`, the documented
-// interface, rather than from Claude Code's internal state files.
+// Skills that actions depend on, shipped as plugins from this repo's own marketplace.
+// Status uses `claude plugin list --json` because Claude Code's state files aren't a documented interface.
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
@@ -51,8 +46,7 @@ export function manualCommands(id, source = marketplaceSource()) {
   ];
 }
 
-/** Installed means listed and enabled. Any failure reads as not installed:
- * "can't confirm" and "confirmed missing" call for the same UI. */
+// Any failure reads as not installed: "can't confirm" and "missing" call for the same UI.
 export async function status(id, { execFileFn } = {}) {
   const skill = findSkill(id);
   try {
@@ -75,7 +69,21 @@ export async function install(id, { execFileFn, source = marketplaceSource() } =
       // Re-adding an existing marketplace must not block the install.
       if (!/already/i.test(`${err.message} ${err.stderr || ""}`)) throw err;
     }
-    await run(["plugin", "install", `${skill.plugin}@${skill.marketplace}`], execFileFn);
+    const pluginId = `${skill.plugin}@${skill.marketplace}`;
+    await run(["plugin", "install", pluginId], execFileFn);
+    // Installing a plugin that was previously disabled leaves it disabled.
+    if (!(await status(id, { execFileFn }))) {
+      const enableCommand = `claude plugin enable ${pluginId}`;
+      try {
+        await run(["plugin", "enable", pluginId], execFileFn);
+      } catch (err) {
+        return {
+          ok: false,
+          error: `Installed, but it could not be enabled: ${err.stderr?.trim() || err.message}`,
+          manualCommands: [...commands, enableCommand],
+        };
+      }
+    }
     return { ok: true, manualCommands: commands };
   } catch (err) {
     return { ok: false, error: err.stderr?.trim() || err.message, manualCommands: commands };

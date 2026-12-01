@@ -1,9 +1,6 @@
 // public/skill-requirements.js — gate for actions that need a bundled skill (see src/skills.js)
 //
-// An action declares `requires: "<skill id>"`. ensureSkill resolves true when the
-// action may run now. When the skill is missing it opens the install dialog and
-// resolves false: installing never starts a session as a side effect, the user
-// clicks the action again once it's in place.
+// ensureSkill resolves false after opening the install dialog: installing must not start a session as a side effect.
 
 async function ensureSkill(id) {
   let skill;
@@ -76,7 +73,7 @@ function openSkillDialog(skill) {
       return;
     }
     body(`
-      <p>Install failed: ${escapeHtml(result.error || "unknown error")}</p>
+      <p>Install failed: ${escapeHtml(result.error || "the plugin installed but isn't enabled")}</p>
       ${renderSkillManualCommands({ manualCommands: result.manualCommands || skill.manualCommands })}
       <div style="display:flex;justify-content:flex-end;margin-top:12px">
         <button class="btn" type="button" data-action="done">Close</button>

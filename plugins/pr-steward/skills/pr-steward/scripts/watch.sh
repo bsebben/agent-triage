@@ -69,7 +69,9 @@ while :; do
   fi
 
   sha=$(jq -r '.headRefOid[0:7]' <<<"$view")
-  checks=$(gh pr checks "$pr" -R "$repo" --json name,bucket,description,link 2>/dev/null || echo '[]')
+  # gh exits non-zero while checks fail or are pending, yet still prints the JSON.
+  checks=$(gh pr checks "$pr" -R "$repo" --json name,bucket,description,link 2>/dev/null)
+  [ -n "$checks" ] || checks='[]'
   jq -r '.[] | select(.bucket=="fail" or .bucket=="cancel") | [.name, .bucket, (.description // ""), (.link // "")] | @tsv' <<<"$checks" |
     while IFS=$'\t' read -r name bucket desc link; do
       key="$sha|$name|$bucket"
@@ -79,7 +81,8 @@ while :; do
       emit "CI $(tag_for "$name" "$desc") $name [$bucket] ${desc:-no description} $link"
     done
   pending=$(jq '[.[] | select(.bucket=="pending")] | length' <<<"$checks")
-  if [ "$pending" = 0 ] && ! grep -qxF "$sha|settled" "$dir/checks"; then
+  total=$(jq 'length' <<<"$checks")
+  if [ "$pending" = 0 ] && [ "$total" != 0 ] && ! grep -qxF "$sha|settled" "$dir/checks"; then
     echo "$sha|settled" >>"$dir/checks"
     if [ "$first" = 0 ]; then
       fails=$(jq -r '[.[] | select(.bucket=="fail") | .name] | join(", ")' <<<"$checks")

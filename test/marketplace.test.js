@@ -44,8 +44,9 @@ describe("marketplace manifest", () => {
     }
   });
 
-  it("contains no internal names or hostnames (this repo is public)", () => {
-    const banned = /gusto|guideline|symmetry|fresh[- ]eyes|flow-dev|buildkite|brian\.sebben/i;
+  // The term list is private, so it comes from the environment instead of this public repo.
+  it("contains none of the terms in AGENT_TRIAGE_BANNED_TERMS", { skip: !process.env.AGENT_TRIAGE_BANNED_TERMS }, () => {
+    const banned = new RegExp(process.env.AGENT_TRIAGE_BANNED_TERMS, "i");
     const files = [
       join(ROOT, ".claude-plugin/marketplace.json"),
       ...marketplace.plugins.flatMap((e) => [...walk(join(ROOT, e.source))]),

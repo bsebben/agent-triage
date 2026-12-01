@@ -11,12 +11,16 @@ const SKILL = join(fileURLToPath(new URL(".", import.meta.url)), "..", "plugins/
 const GH_STUB = `#!/bin/bash
 case "$1 $2" in
   "pr view") echo '{"state":"OPEN","mergeable":"MERGEABLE","mergeStateStatus":"CLEAN","headRefOid":"abcdef1234567"}' ;;
-  "pr checks") echo '[{"name":"unit-tests","bucket":"fail","description":"boom","link":"u"}]' ;;
+  "pr checks")
+    [ -n "$GH_CHECKS" ] && echo "$GH_CHECKS"
+    exit "\${GH_CHECKS_EXIT:-0}" ;;
   "api user") echo me ;;
 esac
 `;
 
-function runWatch({ withGates, gatesViaEnv = false }) {
+const FAILING = '[{"name":"unit-tests","bucket":"fail","description":"boom","link":"u"}]';
+
+function runWatch({ withGates, gatesViaEnv = false, checks = FAILING, checksExit = 0 }) {
   const root = mkdtempSync(join(tmpdir(), "pr-steward-watch-"));
   try {
     const skill = join(root, "skill");
@@ -34,7 +38,7 @@ function runWatch({ withGates, gatesViaEnv = false }) {
     writeFileSync(join(state, "seeded"), "");
     const deadline = Math.floor(Date.now() / 1000) + 4;
     return spawnSync(join(skill, "scripts/watch.sh"), ["o/r", "1", String(deadline), "1"], {
-      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, ...(gatesViaEnv ? { PR_STEWARD_GATES: gatesPath } : {}) },
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, GH_CHECKS: checks, GH_CHECKS_EXIT: String(checksExit), ...(gatesViaEnv ? { PR_STEWARD_GATES: gatesPath } : {}) },
       encoding: "utf-8",
       timeout: 15000,
     });
@@ -58,5 +62,26 @@ describe("pr-steward watch.sh", () => {
   it("reads the gate list from PR_STEWARD_GATES when set", () => {
     const r = runWatch({ withGates: true, gatesViaEnv: true });
     assert.match(r.stdout, /CI GATE unit-tests/);
+  });
+
+  it("settles with the failing check names when gh exits non-zero because of failures", () => {
+    const r = runWatch({ withGates: false, checksExit: 1 });
+    assert.match(r.stdout, /CI_SETTLED no checks pending; failing: unit-tests/);
+  });
+
+  it("does not settle while a check is still pending, even when gh exits 8", () => {
+    const pending = '[{"name":"unit-tests","bucket":"fail","description":"boom","link":"u"},{"name":"lint","bucket":"pending","description":"","link":""}]';
+    const r = runWatch({ withGates: false, checks: pending, checksExit: 8 });
+    assert.doesNotMatch(r.stdout, /CI_SETTLED/);
+  });
+
+  it("does not settle when the new commit has no checks yet", () => {
+    const r = runWatch({ withGates: false, checks: "", checksExit: 1 });
+    assert.doesNotMatch(r.stdout, /CI_SETTLED/);
+  });
+
+  it("settles green when every check has passed", () => {
+    const r = runWatch({ withGates: false, checks: '[{"name":"unit-tests","bucket":"pass"}]' });
+    assert.match(r.stdout, /CI_SETTLED no checks pending; failing: none/);
   });
 });

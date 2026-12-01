@@ -4,7 +4,6 @@ import { SKILLS, status, install, manualCommands } from "../src/skills.js";
 
 const listing = (entries) => JSON.stringify(entries);
 
-// Stands in for node's callback-style execFile; `calls` records each invocation.
 function fakeExec(handler, calls = []) {
   return (file, args, opts, cb) => {
     if (typeof opts === "function") cb = opts;
@@ -57,10 +56,10 @@ describe("skills status", () => {
 describe("skills install", () => {
   it("adds the marketplace then installs the plugin", async () => {
     const calls = [];
-    const exec = fakeExec(() => "{}", calls);
+    const exec = fakeExec((file, args) => (args[1] === "list" ? listing([{ id: "pr-steward@agent-triage", enabled: true }]) : "{}"), calls);
     const result = await install("pr-steward", { execFileFn: exec, source: "owner/repo" });
     assert.equal(result.ok, true);
-    assert.deepEqual(calls.map((c) => c.slice(0, 4).join(" ")), [
+    assert.deepEqual(calls.map((c) => c.slice(0, 4).join(" ")).filter((c) => !c.includes(" list")), [
       "claude plugin marketplace add",
       "claude plugin install pr-steward@agent-triage",
     ]);
@@ -76,6 +75,31 @@ describe("skills install", () => {
     assert.equal(result.ok, false);
     assert.match(result.error, /denied/);
     assert.deepEqual(result.manualCommands, manualCommands("pr-steward", "owner/repo"));
+  });
+
+  it("enables a plugin that installs but stays disabled", async () => {
+    const calls = [];
+    let enabled = false;
+    const exec = fakeExec((file, args) => {
+      if (args[1] === "enable") enabled = true;
+      if (args[1] === "list") return listing([{ id: "pr-steward@agent-triage", enabled }]);
+      return "{}";
+    }, calls);
+    const result = await install("pr-steward", { execFileFn: exec, source: "owner/repo" });
+    assert.equal(result.ok, true);
+    assert.ok(calls.some((c) => c[2] === "enable" && c[3] === "pr-steward@agent-triage"));
+  });
+
+  it("reports failure with the enable command when the plugin cannot be enabled", async () => {
+    const exec = fakeExec((file, args) => {
+      if (args[1] === "enable") throw new Error("no");
+      if (args[1] === "list") return listing([{ id: "pr-steward@agent-triage", enabled: false }]);
+      return "{}";
+    });
+    const result = await install("pr-steward", { execFileFn: exec, source: "owner/repo" });
+    assert.equal(result.ok, false);
+    assert.match(result.error, /enable/i);
+    assert.ok(result.manualCommands.includes("claude plugin enable pr-steward@agent-triage"));
   });
 
   it("builds copy-paste commands for the marketplace and plugin", () => {
