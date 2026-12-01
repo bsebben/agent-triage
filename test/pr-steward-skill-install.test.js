@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   cpSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync,
-  existsSync, lstatSync, readlinkSync, rmSync,
+  existsSync, lstatSync, readlinkSync, realpathSync, rmSync, symlinkSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -33,7 +33,7 @@ beforeEach(() => {
   }
   cpSync(join(REPO_ROOT, "skills/pr-steward"), join(checkout, "skills/pr-steward"), { recursive: true });
   rmSync(join(checkout, "skills/pr-steward/gates.txt"), { force: true });
-  skillSrc = join(checkout, "skills/pr-steward");
+  skillSrc = join(realpathSync(checkout), "skills/pr-steward");
   target = join(home, ".claude/skills/pr-steward");
 });
 
@@ -89,6 +89,14 @@ describe("pr-steward skill install", () => {
     mkdirSync(join(home, ".claude/skills"), { recursive: true });
     execFileSync("ln", ["-s", join(tmpdir(), "somewhere-else"), target]);
     assert.equal(install("--check").status, 1);
+  });
+
+  it("recognizes its own install when the checkout is reached through a symlinked path", () => {
+    const alias = join(checkout, "..", "alias");
+    symlinkSync(checkout, alias);
+    const viaAlias = spawnSync(join(alias, "bin/install-pr-steward-skill.sh"), [], { env: { ...process.env, HOME: home }, encoding: "utf-8" });
+    assert.equal(viaAlias.status, 0, viaAlias.stderr);
+    assert.equal(install("--check").status, 0);
   });
 
   it("refuses to replace a symlink that points at another checkout", () => {

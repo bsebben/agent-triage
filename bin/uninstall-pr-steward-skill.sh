@@ -3,8 +3,8 @@
 
 set -e
 
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-SKILL_SRC="$(cd "$SCRIPT_DIR/../skills/pr-steward" && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd -P)"
+SKILL_SRC="$(cd "$SCRIPT_DIR/../skills/pr-steward" && pwd -P)"
 TARGET="${HOME}/.claude/skills/pr-steward"
 
 if [[ -L "$TARGET" && "$(readlink "$TARGET")" == "$SKILL_SRC" ]]; then

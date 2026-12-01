@@ -3,9 +3,8 @@
 
 set -e
 
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-SKILL_SRC="$SCRIPT_DIR/../skills/pr-steward"
-SKILL_SRC="$(cd "$SKILL_SRC" && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd -P)"
+SKILL_SRC="$(cd "$SCRIPT_DIR/../skills/pr-steward" && pwd -P)"
 SKILLS_DIR="${HOME}/.claude/skills"
 TARGET="$SKILLS_DIR/pr-steward"
 

@@ -18,6 +18,7 @@ emit() { printf '%s\n' "$*"; }
 
 is_listed_gate() {
   local name=$1 pat
+  [ -r "$here/gates.txt" ] || return 1
   while IFS= read -r pat; do
     case "$pat" in '' | '#'*) continue ;; esac
     # shellcheck disable=SC2254
