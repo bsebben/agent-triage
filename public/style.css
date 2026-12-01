@@ -2357,3 +2357,14 @@ body.shift-held .drawer-action-btn .btn-label-dangerous { display: inline; }
 .task-delete-btn:hover {
   color: var(--clr-error);
 }
+
+.skill-commands {
+  margin: 8px 0;
+  padding: 8px 10px;
+  background: var(--bg-subtle, rgba(127, 127, 127, 0.12));
+  border-radius: 6px;
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-all;
+  user-select: all;
+}

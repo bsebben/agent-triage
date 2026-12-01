@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.70.0] - 2026-11-30
+
+### Added
+
+- **Skill marketplace**: this repo is now a Claude Code plugin marketplace (`agent-triage`), and its `agent-triage` plugin carries the dashboard's skills, starting with `pr-steward`. It watches an open PR and fixes CI failures, resolves mechanical conflicts, and addresses blocker and major review findings, then keeps monitoring. It never merges or marks a PR ready. Your approval-gate list lives in `gates.txt` in the plugin's data directory, which survives plugin updates.
+- **Required-skill dialog**: any action can declare `requires: "<skill>"`. If the skill isn't installed, clicking the action opens a dialog whose Install button runs the `claude plugin` commands for you (with copy-paste commands if that fails). Status comes from `claude plugin list --json`.
+- **Autopilot** PR action, offered on your own PRs, starts the pr-steward skill on the PR. Hovering it lists what it does and what it never does.
+
+### Removed
+
+- The separate Fix CI, Update from main and Address review comments PR actions, replaced by Autopilot.
+
 ## [1.69.1] - 2026-11-30
 
 ### Fixed

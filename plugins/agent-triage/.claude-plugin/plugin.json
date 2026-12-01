@@ -1,0 +1,4 @@
+{
+  "name": "agent-triage",
+  "description": "Skills that Agent Triage dashboard actions run. Includes pr-steward, which watches one of your open PRs and handles CI failures, review findings and merge conflicts without ever merging or marking it ready."
+}

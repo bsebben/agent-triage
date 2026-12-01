@@ -74,24 +74,18 @@ const prActions = [
       `review with inline comments, use it — otherwise just share your findings here.`,
   },
   {
-    id: "refine",
-    label: "Address review comments",
+    id: "autopilot",
+    label: "Autopilot",
+    onlyBuckets: ["mine"],
+    requires: "pr-steward",
+    description:
+      "Watches this PR for up to 24 hours. Fixes CI failures caused by your changes, " +
+      "resolves mechanical merge conflicts, and addresses blocker and major review " +
+      "findings it's confident about, then pushes and replies on the threads. " +
+      "Asks you when a finding or fix is ambiguous. Never merges and never marks the PR ready for review.",
     prompt: (pr) =>
-      `Walk through this PR's review comments and address them: ${pr.url}\n\n` +
-      `Fetch the comments (e.g. via \`gh api\`), propose a fix for each with ` +
-      `reasoning, and ask before editing. If you have a tool for drafting and ` +
-      `posting replies to review comments, use it.`,
-  },
-  {
-    id: "ciFix",
-    label: "Fix CI",
-    prompt: (pr) =>
-      `Check out the branch \`${pr.branch}\` then use \`/ci fix\` to investigate ` +
-      `and fix the failing CI on this PR: ${pr.url}\n\n` +
-      `If the skill isn't installed, check CI status with ` +
-      `\`gh pr checks ${pr.number}\`, read the logs of failing jobs, ` +
-      `reproduce the failures locally, fix the code, and push. ` +
-      `Iterate until CI is green.`,
+      `/agent-triage:pr-steward ${pr.url}\n\n` +
+      `Never merge the PR and never mark it ready for review.`,
   },
   {
     id: "taskPr",
@@ -102,18 +96,12 @@ const prActions = [
       `description with a short summary, Changes section if relevant, and ` +
       `Testing section (Local or unit tests). Don't include AI attribution.`,
   },
-  {
-    id: "updateFromMain",
-    label: "Update from main",
-    prompt: (pr) =>
-      `Resolve merge conflicts and bring this PR's branch (${pr.branch}) up to ` +
-      `date with main: ${pr.url}\n\n` +
-      `Auto-detect whether to rebase onto main (no reviews yet, keeps history ` +
-      `linear) or merge main in (preserves existing approvals). Locate or create ` +
-      `a worktree, resolve conflicts, push. Flag anything genuinely ambiguous ` +
-      `(contradictory logic changes) for me instead of guessing.`,
-  },
 ];
+
+// `onlyBuckets` limits an action to PRs found in those pulls buckets (mine/reviews/assigned/merged).
+function isActionAvailable(action, bucket) {
+  return !action.onlyBuckets || action.onlyBuckets.includes(bucket);
+}
 
 const ticketActions = [
   {

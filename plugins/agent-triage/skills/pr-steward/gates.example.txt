@@ -1,0 +1,5 @@
+# Checks that are approval gates, not builds. Never fixed, always treated as pending on review.
+# One glob per line; matched against the full check name.
+# Save your own list as gates.txt in the plugin's data directory (CLAUDE_PLUGIN_DATA).
+# Example:
+# *-approval-gate
