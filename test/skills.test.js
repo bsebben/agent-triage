@@ -1,6 +1,12 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { SKILLS, status, install, manualCommands } from "../src/skills.js";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { SKILLS, status, install, manualCommands, updateCommands } from "../src/skills.js";
+
+const PLUGIN_SKILLS = join(fileURLToPath(new URL(".", import.meta.url)), "..", "plugins/agent-triage/skills");
 
 const listing = (entries) => JSON.stringify(entries);
 
@@ -25,27 +31,63 @@ describe("skills registry", () => {
     assert.equal(s.marketplace, "agent-triage");
     assert.equal(s.invoke, "/agent-triage:pr-steward");
   });
+
+  it("registers pr-explain from the agent-triage marketplace", () => {
+    const s = SKILLS.find((x) => x.id === "pr-explain");
+    assert.equal(s.plugin, "agent-triage");
+    assert.equal(s.marketplace, "agent-triage");
+    assert.equal(s.invoke, "/agent-triage:pr-explain");
+  });
+
+  it("registers only skills the plugin ships", () => {
+    for (const s of SKILLS) {
+      assert.ok(existsSync(join(PLUGIN_SKILLS, s.id, "SKILL.md")), `${s.id}: missing SKILL.md`);
+    }
+  });
 });
+
+// A plugin cache directory shipping only the given skills, like Claude Code's per-commit cache.
+function cachedPlugin(skillIds) {
+  const dir = mkdtempSync(join(tmpdir(), "agent-triage-plugin-"));
+  for (const id of skillIds) {
+    mkdirSync(join(dir, "skills", id), { recursive: true });
+    writeFileSync(join(dir, "skills", id, "SKILL.md"), "---\nname: x\n---\n");
+  }
+  return dir;
+}
 
 describe("skills status", () => {
   it("is installed when the plugin is listed and enabled", async () => {
     const exec = fakeExec(() => listing([{ id: "agent-triage@agent-triage", enabled: true }]));
-    assert.equal(await status("pr-steward", { execFileFn: exec }), true);
+    assert.equal(await status("pr-steward", { execFileFn: exec }), "installed");
   });
 
-  it("is not installed when the plugin is disabled", async () => {
+  it("is installed when the cached plugin ships the skill", async () => {
+    const installPath = cachedPlugin(["pr-steward", "pr-explain"]);
+    const exec = fakeExec(() => listing([{ id: "agent-triage@agent-triage", enabled: true, installPath }]));
+    assert.equal(await status("pr-explain", { execFileFn: exec }), "installed");
+  });
+
+  it("is outdated when the cached plugin predates the skill", async () => {
+    const installPath = cachedPlugin(["pr-steward"]);
+    const exec = fakeExec(() => listing([{ id: "agent-triage@agent-triage", enabled: true, installPath }]));
+    assert.equal(await status("pr-explain", { execFileFn: exec }), "outdated");
+    assert.equal(await status("pr-steward", { execFileFn: exec }), "installed");
+  });
+
+  it("is missing when the plugin is disabled", async () => {
     const exec = fakeExec(() => listing([{ id: "agent-triage@agent-triage", enabled: false }]));
-    assert.equal(await status("pr-steward", { execFileFn: exec }), false);
+    assert.equal(await status("pr-steward", { execFileFn: exec }), "missing");
   });
 
   it("ignores a same-named plugin from another marketplace", async () => {
     const exec = fakeExec(() => listing([{ id: "agent-triage@elsewhere", enabled: true }]));
-    assert.equal(await status("pr-steward", { execFileFn: exec }), false);
+    assert.equal(await status("pr-steward", { execFileFn: exec }), "missing");
   });
 
-  it("is not installed when the list command fails or prints garbage", async () => {
-    assert.equal(await status("pr-steward", { execFileFn: fakeExec(() => { throw new Error("boom"); }) }), false);
-    assert.equal(await status("pr-steward", { execFileFn: fakeExec(() => "not json") }), false);
+  it("is missing when the list command fails or prints garbage", async () => {
+    assert.equal(await status("pr-steward", { execFileFn: fakeExec(() => { throw new Error("boom"); }) }), "missing");
+    assert.equal(await status("pr-steward", { execFileFn: fakeExec(() => "not json") }), "missing");
   });
 
   it("throws for an unknown skill id", async () => {
@@ -63,7 +105,44 @@ describe("skills install", () => {
       "claude plugin marketplace add",
       "claude plugin install agent-triage@agent-triage",
     ]);
-    assert.ok(calls[0].includes("owner/repo"));
+    assert.ok(calls.find((c) => c[2] === "marketplace").includes("owner/repo"));
+  });
+
+  it("updates instead of installing when the cached plugin predates the skill", async () => {
+    const calls = [];
+    const stale = cachedPlugin(["pr-steward"]);
+    const fresh = cachedPlugin(["pr-steward", "pr-explain"]);
+    let installPath = stale;
+    const exec = fakeExec((file, args) => {
+      if (args[1] === "update") installPath = fresh;
+      if (args[1] === "list") return listing([{ id: "agent-triage@agent-triage", enabled: true, installPath }]);
+      return "{}";
+    }, calls);
+    const result = await install("pr-explain", { execFileFn: exec, source: "owner/repo" });
+    assert.equal(result.ok, true);
+    assert.deepEqual(calls.map((c) => c.join(" ")).filter((c) => !c.includes(" list")), [
+      "claude plugin marketplace update agent-triage",
+      "claude plugin update agent-triage@agent-triage",
+    ]);
+    assert.deepEqual(result.manualCommands, updateCommands("pr-explain"));
+  });
+
+  it("reports failure with the update commands when the update leaves the skill missing", async () => {
+    const installPath = cachedPlugin(["pr-steward"]);
+    const exec = fakeExec((file, args) =>
+      args[1] === "list" ? listing([{ id: "agent-triage@agent-triage", enabled: true, installPath }]) : "{}"
+    );
+    const result = await install("pr-explain", { execFileFn: exec, source: "owner/repo" });
+    assert.equal(result.ok, false);
+    assert.match(result.error, /still doesn't include/);
+    assert.deepEqual(result.manualCommands, updateCommands("pr-explain"));
+  });
+
+  it("builds copy-paste commands for updating a stale plugin", () => {
+    assert.deepEqual(updateCommands("pr-explain"), [
+      "claude plugin marketplace update agent-triage",
+      "claude plugin update agent-triage@agent-triage",
+    ]);
   });
 
   it("returns the manual commands when a step fails", async () => {

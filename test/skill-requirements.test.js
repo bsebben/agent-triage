@@ -32,6 +32,12 @@ describe("ensureSkill", () => {
     assert.deepEqual(dialogs, ["pr-steward"]);
   });
 
+  it("opens the dialog and blocks the action when the installed plugin predates the skill", async () => {
+    const { ensureSkill, dialogs } = load({ skills: [{ id: "pr-explain", state: "outdated", installed: false }] });
+    assert.equal(await ensureSkill("pr-explain"), false);
+    assert.deepEqual(dialogs, ["pr-explain"]);
+  });
+
   it("does not block the action when the status check itself fails", async () => {
     const { ensureSkill, dialogs } = load({ skills: [], fetchFails: true });
     assert.equal(await ensureSkill("pr-steward"), true);
