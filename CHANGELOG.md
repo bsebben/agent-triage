@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - **Skill marketplace**: this repo is now a Claude Code plugin marketplace (`agent-triage`), and `pr-steward` is its first plugin. It watches an open PR and fixes CI failures, resolves mechanical conflicts, and addresses blocker and major review findings, then keeps monitoring. It never merges or marks a PR ready. Your approval-gate list lives in `gates.txt` in the plugin's data directory, which survives plugin updates.
 - **Required-skill dialog**: any action can declare `requires: "<skill>"`. If the skill isn't installed, clicking the action opens a dialog whose Install button runs the `claude plugin` commands for you (with copy-paste commands if that fails). Status comes from `claude plugin list --json`.
-- **Autopilot** PR action, offered on your own PRs, starts the pr-steward skill on the PR.
+- **Autopilot** PR action, offered on your own PRs, starts the pr-steward skill on the PR. Hovering it lists what it does and what it never does.
 
 ### Removed
 

@@ -34,6 +34,13 @@ describe("autopilot PR action", () => {
     assert.match(prompt, /mark.*ready for review/i);
   });
 
+  it("explains what it does and what it never does, for the button's hover text", () => {
+    const text = autopilot.description;
+    for (const part of [/merge conflicts/i, /CI/, /review/i, /pushes/i, /never merges/i, /ready for review/i]) {
+      assert.match(text, part);
+    }
+  });
+
   it("is the only action that mentions or requires pr-steward", () => {
     for (const a of prActions.filter((x) => x.id !== "autopilot")) {
       assert.doesNotMatch(a.prompt(pr), /pr-steward/);

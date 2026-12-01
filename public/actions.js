@@ -78,6 +78,11 @@ const prActions = [
     label: "Autopilot",
     onlyBuckets: ["mine"],
     requires: "pr-steward",
+    description:
+      "Watches this PR for up to 24 hours. Fixes CI failures caused by your changes, " +
+      "resolves mechanical merge conflicts, and addresses blocker and major review " +
+      "findings it's confident about, then pushes and replies on the threads. " +
+      "Asks you when a finding or fix is ambiguous. Never merges and never marks the PR ready for review.",
     prompt: (pr) =>
       `/pr-steward:pr-steward ${pr.url}\n\n` +
       `Never merge the PR and never mark it ready for review.`,
