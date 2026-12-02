@@ -31,7 +31,6 @@ import {
   summarizeReviewers,
   formatThreadCount,
   resolveViewerLogin,
-  PR_QUERY_WITHOUT_MERGE_STATE,
 } from "../src/tabs/pulls.js";
 
 const fulfilled = (value) => ({ status: "fulfilled", value });
@@ -1038,14 +1037,5 @@ describe("isMergeable", () => {
     assert.equal(isMergeable({ mergeStateStatus: "CLEAN", isDraft: true }), false);
     assert.equal(isMergeable({ mergeStateStatus: "CLEAN", isInMergeQueue: true }), false);
     assert.equal(isMergeable({ mergeStateStatus: "CLEAN", mergedAt: "2026-10-01T00:00:00Z" }), false);
-  });
-});
-
-describe("PR_QUERY_WITHOUT_MERGE_STATE", () => {
-  it("drops mergeStateStatus but keeps the fields the reviewed rows need", () => {
-    assert.ok(!PR_QUERY_WITHOUT_MERGE_STATE.includes("mergeStateStatus"));
-    assert.ok(PR_QUERY_WITHOUT_MERGE_STATE.includes("reviewRequests"));
-    assert.ok(PR_QUERY_WITHOUT_MERGE_STATE.includes("latestReviews"));
-    assert.ok(PR_QUERY_WITHOUT_MERGE_STATE.includes("reviewDecision"));
   });
 });

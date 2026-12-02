@@ -18,7 +18,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - PRs you've already reviewed no longer linger in the Reviews tab and nav badge. GitHub's search keeps returning them for a while after your review, so each PR's own review-request list now decides what's still pending.
-- The reviewed-PR search no longer asks GitHub for merge state, which made it time out (HTTP 502/504) and left the Pending only toggle with nothing to show when turned off.
 
 ## [1.71.0] - 2026-12-01
 
