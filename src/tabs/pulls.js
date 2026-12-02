@@ -110,6 +110,12 @@ query($q: String!, $n: Int!, $after: String) {
   }
 }`;
 
+// GitHub computes mergeStateStatus on demand for PRs whose mergeability isn't cached, and
+// already-reviewed PRs are mostly older ones. With it, a 40-row reviewed-by search ran past
+// the gateway timeout (HTTP 502/504 on every attempt). Those rows are never ready-to-merge
+// candidates, so the reviewed search goes without it.
+export const PR_QUERY_WITHOUT_MERGE_STATE = PR_QUERY.replace(/^\s*mergeStateStatus\n/m, "");
+
 let cfg;
 let onUpdateCb = () => {};
 let data = { mine: [], merged: [], assigned: [], reviewed: [] };
@@ -160,7 +166,7 @@ async function poll() {
     // `sort:updated-desc` makes any truncation deterministic (most recently updated first)
     // instead of an arbitrary slice of a drifting result set — same as the merged query.
     // `-author:@me` because replying to a review thread on my own PR counts as a review.
-    searchPrs("is:pr is:open archived:false reviewed-by:@me -author:@me draft:false sort:updated-desc", (pr) => !pr.isDraft, reviewPriority),
+    searchPrs("is:pr is:open archived:false reviewed-by:@me -author:@me draft:false sort:updated-desc", (pr) => !pr.isDraft, reviewPriority, { gql: PR_QUERY_WITHOUT_MERGE_STATE }),
     // GitHub search has no merged-date sort, so `sort:updated-desc` is the closest
     // proxy to skew the returned window toward the most recent merges.
     searchMerged(mineQueries(`is:pr archived:false is:merged merged:>=${mergedSince} sort:updated-desc`)),
@@ -466,8 +472,8 @@ const MAX_SEARCH_PAGES = 2;
 // is deterministic, so keeping every request under budget is what actually fixes it.
 export const RETRYABLE_ERROR = /HTTP 50[234]|Resource limits for this query exceeded/i;
 
-async function fetchPrSearchPage(query, { first, after = null }, attempts = 3) {
-  const args = ["api", "graphql", "-F", `query=${PR_QUERY}`, "-F", `q=${query}`, "-F", `n=${first}`];
+async function fetchPrSearchPage(query, { first, after = null, gql = PR_QUERY }, attempts = 3) {
+  const args = ["api", "graphql", "-F", `query=${gql}`, "-F", `q=${query}`, "-F", `n=${first}`];
   if (after) args.push("-F", `after=${after}`);
 
   for (let attempt = 0; attempt < attempts; attempt++) {
@@ -510,8 +516,8 @@ export async function collectSearchPages(fetchPage, maxPages = MAX_SEARCH_PAGES)
   return nodes;
 }
 
-function fetchPrNodes(query) {
-  return collectSearchPages((after) => fetchPrSearchPage(query, { first: SEARCH_PAGE_SIZE, after }));
+function fetchPrNodes(query, gql) {
+  return collectSearchPages((after) => fetchPrSearchPage(query, { first: SEARCH_PAGE_SIZE, after, gql }));
 }
 
 // Combines result sets from several queries, keeping the first occurrence of each PR
@@ -533,10 +539,10 @@ export function mergeSearchNodes(nodeLists) {
 // Accepts one query or several. Several queries all have to succeed: a partial result
 // would silently drop PRs, so any failure rejects and settlePollResults keeps the
 // last-known data for this list instead.
-async function searchPrs(queries, filter, sortFn) {
+async function searchPrs(queries, filter, sortFn, { gql } = {}) {
   const list = Array.isArray(queries) ? queries : [queries];
   for (const query of list) console.log(`[pulls] polling: ${query}`);
-  const nodes = mergeSearchNodes(await Promise.all(list.map(fetchPrNodes)));
+  const nodes = mergeSearchNodes(await Promise.all(list.map((query) => fetchPrNodes(query, gql))));
   console.log(`[pulls] got ${nodes.length} results`);
 
   const orgFilter = cfg.orgFilter;
