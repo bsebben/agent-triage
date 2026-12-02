@@ -21,7 +21,7 @@ function indexTickets(ticketGroups) {
 
 function indexPrs(pulls) {
   const byNumber = new Map();
-  for (const list of [pulls?.mine, pulls?.reviews, pulls?.merged, pulls?.assigned]) {
+  for (const list of [pulls?.mine, pulls?.merged, pulls?.assigned, pulls?.reviewed]) {
     for (const group of list || []) {
       for (const pr of group.prs) {
         const known = byNumber.get(pr.number) || [];

@@ -9,12 +9,19 @@ const sandbox = {
   state: {},
   appConfig: {},
   escapeHtml: (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"),
+  // renderPulls dependencies defined by other browser scripts.
+  queue: { innerHTML: "" },
+  workspaceLimitBanner: () => "",
+  isAtWorkspaceLimit: () => false,
+  renderWorkspacePill: () => "",
+  workspaceForUrl: () => null,
+  claudeIcon: () => "",
 };
 createContext(sandbox);
 for (const file of ["../public/pull-icons.js", "../src/tabs/pulls.client.js"]) {
   runInContext(readFileSync(new URL(file, import.meta.url), "utf-8"), sandbox);
 }
-const { reviewerGroupsHtml, reviewsCell, statusCell } = sandbox;
+const { reviewerGroupsHtml, reviewsCell, statusCell, mergeReviewGroups, switchPullsTab, togglePullsPendingOnly } = sandbox;
 
 const group = (extra = {}) => ({ approved: [], blocked: [], unresolvedThreads: 0, ...extra });
 const reviewers = (human = {}, bot = {}, threadsTruncated = false, blockingThreads = 0) => ({
@@ -111,5 +118,85 @@ describe("reviewsCell", () => {
 
   it("renders the CI pill when reviewer data is missing", () => {
     assert.match(reviewsCell({ ci: "running" }), /ci-running/);
+  });
+
+  it("marks a Reviews row you already reviewed", () => {
+    const html = reviewsCell({ ci: "passing", requestedOfMe: false, reviewedByMe: true }, "reviews");
+    assert.match(html, /pull-rev-yours/);
+    assert.match(html, /title="You reviewed this PR"/);
+  });
+
+  it("marks a Reviews row whose request was withdrawn without a review", () => {
+    const html = reviewsCell({ ci: "passing", requestedOfMe: false, reviewedByMe: false }, "reviews");
+    assert.match(html, /title="Your review is no longer requested"/);
+  });
+
+  it("does not mark a pending review or a row outside the Reviews tab", () => {
+    assert.doesNotMatch(reviewsCell({ ci: "passing", requestedOfMe: true }, "reviews"), /pull-rev-yours/);
+    assert.doesNotMatch(reviewsCell({ ci: "passing", requestedOfMe: false }, "mine"), /pull-rev-yours/);
+  });
+});
+
+describe("mergeReviewGroups", () => {
+  it("merges groups by repo, keeping each PR once with the first bucket first", () => {
+    const merged = mergeReviewGroups(
+      [{ repo: "a", prs: [{ url: "u1" }] }],
+      [{ repo: "a", prs: [{ url: "u1" }, { url: "u2" }] }, { repo: "b", prs: [{ url: "u3" }] }],
+    );
+    assert.deepEqual(JSON.parse(JSON.stringify(merged)), [
+      { repo: "a", prs: [{ url: "u1" }, { url: "u2" }] },
+      { repo: "b", prs: [{ url: "u3" }] },
+    ]);
+  });
+
+  it("tolerates a missing bucket", () => {
+    assert.equal(mergeReviewGroups(undefined, []).length, 0);
+  });
+});
+
+describe("Reviews tab Pending only toggle", () => {
+  const row = (url, extra = {}) => ({ url, number: 1, title: url, author: "someone", status: "open", ci: "passing", ...extra });
+  sandbox.state.tabStatus = { pulls: { available: true } };
+  sandbox.state.pulls = {
+    mine: [],
+    merged: [],
+    assigned: [{ repo: "my-service", prs: [row("https://github.com/org/my-service/pull/1", { requestedOfMe: true })] }],
+    reviewed: [{ repo: "my-service", prs: [row("https://github.com/org/my-service/pull/2", { requestedOfMe: false, reviewedByMe: true })] }],
+  };
+
+  it("is on by default and lists only PRs still awaiting your review", () => {
+    switchPullsTab("reviews");
+    const html = sandbox.queue.innerHTML;
+    assert.match(html, /pulls-filter-btn active[^>]*>Pending only</);
+    assert.match(html, /Reviews \(1\)/);
+    assert.match(html, /pull\/1/);
+    assert.doesNotMatch(html, /pull\/2/);
+  });
+
+  it("shows already-reviewed PRs too, marked, when switched off", () => {
+    switchPullsTab("reviews");
+    togglePullsPendingOnly();
+    const html = sandbox.queue.innerHTML;
+    assert.doesNotMatch(html, /pulls-filter-btn active/);
+    assert.match(html, /Reviews \(2\)/);
+    assert.match(html, /pull\/2/);
+    assert.match(html, /pull-rev-yours/);
+  });
+
+  it("resets to on when switching sub-tabs", () => {
+    switchPullsTab("reviews");
+    togglePullsPendingOnly();
+    switchPullsTab("reviews");
+    assert.match(sandbox.queue.innerHTML, /pulls-filter-btn active/);
+  });
+
+  it("uses distinct empty-state copy for each mode", () => {
+    const saved = sandbox.state.pulls;
+    sandbox.state.pulls = { mine: [], merged: [], assigned: [], reviewed: [] };
+    switchPullsTab("reviews");
+    assert.match(sandbox.queue.innerHTML, /No review requests/);
+    togglePullsPendingOnly();
+    assert.match(sandbox.queue.innerHTML, /No open reviews/);
+    sandbox.state.pulls = saved;
   });
 });

@@ -20,7 +20,7 @@ const pr = (number, repo) => ({ number, title: `title ${number}`, url: `https://
 const tickets = [{ key: "MP-1", tickets: [ticket("MP-10"), ticket("MP-11")] }];
 const pulls = {
   mine: [{ repo: "my-service", prs: [pr(123, "my-service")] }],
-  reviews: [{ repo: "other-service", prs: [pr(123, "other-service"), pr(7, "other-service")] }],
+  reviewed: [{ repo: "other-service", prs: [pr(123, "other-service"), pr(7, "other-service")] }],
   merged: [{ repo: "my-service", prs: [pr(50, "my-service")] }],
   assigned: [],
 };

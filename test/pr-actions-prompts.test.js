@@ -71,14 +71,14 @@ describe("skill requirements", () => {
 describe("isActionAvailable", () => {
   it("offers autopilot only for the viewer's own PRs", () => {
     assert.equal(isActionAvailable(autopilot, "mine"), true);
-    assert.equal(isActionAvailable(autopilot, "reviews"), false);
+    assert.equal(isActionAvailable(autopilot, "reviewed"), false);
     assert.equal(isActionAvailable(autopilot, "assigned"), false);
     assert.equal(isActionAvailable(autopilot, "merged"), false);
   });
 
   it("offers every other action in every bucket", () => {
     const discuss = prActions.find((a) => a.id === "discuss");
-    for (const bucket of ["mine", "reviews", "assigned", "merged"]) {
+    for (const bucket of ["mine", "assigned", "reviewed", "merged"]) {
       assert.equal(isActionAvailable(discuss, bucket), true);
     }
   });

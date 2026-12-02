@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.72.0] - 2026-12-02
+
+### Added
+
+- **Pending only** toggle on the Reviews sub-tab, on by default. Turn it off to also see open PRs you've already reviewed or are no longer requested on, each marked with a small "You" pill.
+
+### Changed
+
+- Turning the Reviews filter off now shows the PRs you were requested on or have reviewed, not every PR routed to one of your teams. The team-wide review list is gone.
+
+### Fixed
+
+- PRs you've already reviewed no longer linger in the Reviews tab and nav badge. GitHub's search keeps returning them for a while after your review, so each PR's own review-request list now decides what's still pending.
+
 ## [1.71.0] - 2026-12-01
 
 ### Added

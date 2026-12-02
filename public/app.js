@@ -207,7 +207,7 @@ async function refreshTab() {
 function updateTabBadges() {
   const { stats } = state;
   const loops = state.loops || [];
-  const pulls = state.pulls || { mine: [], reviews: [], assigned: [] };
+  const pulls = state.pulls || { mine: [], assigned: [], reviewed: [] };
 
   // Workspaces: count items waiting on input (not running/completion)
   const waitingCount = stats.pending > 0 ? stats.pending : null;

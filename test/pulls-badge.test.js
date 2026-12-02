@@ -24,8 +24,8 @@ describe("pullsBadge", () => {
       pr("https://x/a/2", { ci: "failing" }),
       pr("https://x/a/3"),
     ])],
-    // 300-odd rows in reality, truncated to the fetch ceiling — must never be counted.
-    reviews: [group("b", [
+    // Open PRs you already reviewed or are no longer requested on — must never be counted.
+    reviewed: [group("b", [
       pr("https://x/b/1", { status: "comments" }),
       pr("https://x/b/2"),
       pr("https://x/b/9", { ci: "failing" }),
@@ -63,23 +63,23 @@ describe("pullsBadge", () => {
   });
 
   it("omits the mine pill entirely when no PR of yours needs action", () => {
-    const onlyReviews = { mine: [], reviews: [], assigned: [group("b", [pr("https://x/b/3")])] };
+    const onlyReviews = { mine: [], reviewed: [], assigned: [group("b", [pr("https://x/b/3")])] };
     const b = pullsBadge(onlyReviews);
     assert.deepEqual(texts(b), ["1"]);
     assert.deepEqual(variants(b), ["reviews"]);
   });
 
   it("omits the reviews pill entirely when nothing awaits your review", () => {
-    const onlyMine = { mine: [group("a", [pr("https://x/a/1", { status: "approved" })])], reviews: [], assigned: [] };
+    const onlyMine = { mine: [group("a", [pr("https://x/a/1", { status: "approved" })])], reviewed: [], assigned: [] };
     const b = pullsBadge(onlyMine);
     assert.deepEqual(texts(b), ["1"]);
     assert.deepEqual(variants(b), ["mine"]);
   });
 
-  it("never counts the row-capped team-inclusive reviews bucket", () => {
-    // b/9 is failing CI and lives only in `reviews` — it must not reach the badge.
-    const teamOnly = { mine: [], reviews: pulls.reviews, assigned: [] };
-    const b = pullsBadge(teamOnly);
+  it("never counts PRs that no longer await your review", () => {
+    // b/9 is failing CI and lives only in `reviewed` — it must not reach the badge.
+    const reviewedOnly = { mine: [], reviewed: pulls.reviewed, assigned: [] };
+    const b = pullsBadge(reviewedOnly);
     assert.equal(b.total, 0);
     assert.equal(b.parts.length, 0);
   });
@@ -88,7 +88,7 @@ describe("pullsBadge", () => {
     const dupe = { mine: [group("a", [
       pr("https://x/a/1", { status: "approved" }),
       pr("https://x/a/1", { status: "approved" }),
-    ])], reviews: [], assigned: [] };
+    ])], reviewed: [], assigned: [] };
     assert.equal(pullsBadge(dupe).total, 1);
   });
 
@@ -113,7 +113,7 @@ describe("pullsBadge", () => {
         pr("https://x/a/2", { status: "comments", mergeable: true }),
         pr("https://x/a/3", { status: "approved" }),
       ])],
-      reviews: [],
+      reviewed: [],
       assigned: [group("b", [pr("https://x/b/3")])],
     };
     const b = pullsBadge(withReady);
@@ -124,17 +124,17 @@ describe("pullsBadge", () => {
   });
 
   it("uses singular copy for one ready PR", () => {
-    const one = { mine: [group("a", [pr("https://x/a/1", { mergeable: true })])], reviews: [], assigned: [] };
+    const one = { mine: [group("a", [pr("https://x/a/1", { mergeable: true })])], reviewed: [], assigned: [] };
     assert.equal(pullsBadge(one).parts[0].title, "1 of your PRs is ready to merge");
   });
 
   it("does not count a queued PR as ready", () => {
-    const queued = { mine: [group("a", [pr("https://x/a/1", { status: "queued", mergeable: true })])], reviews: [], assigned: [] };
+    const queued = { mine: [group("a", [pr("https://x/a/1", { status: "queued", mergeable: true })])], reviewed: [], assigned: [] };
     assert.equal(pullsBadge(queued).parts.length, 0);
   });
 
   it("leaves a queue-failed PR in needs-action rather than ready", () => {
-    const failed = { mine: [group("a", [pr("https://x/a/1", { status: "queue_failed", mergeable: true })])], reviews: [], assigned: [] };
+    const failed = { mine: [group("a", [pr("https://x/a/1", { status: "queue_failed", mergeable: true })])], reviewed: [], assigned: [] };
     const b = pullsBadge(failed);
     assert.deepEqual(variants(b), ["mine"]);
   });
@@ -142,7 +142,7 @@ describe("pullsBadge", () => {
   it("uses singular copy for a count of one", () => {
     const one = {
       mine: [group("a", [pr("https://x/a/1", { status: "approved" })])],
-      reviews: [],
+      reviewed: [],
       assigned: [group("b", [pr("https://x/b/3")])],
     };
     const [mine, reviews] = pullsBadge(one).parts;

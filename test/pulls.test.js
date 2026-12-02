@@ -14,6 +14,9 @@ import {
   isTrunkQueueCheck,
   trunkQueueState,
   settlePollResults,
+  settleReviewResults,
+  splitReviewGroups,
+  reviewRequestState,
   deployStateIsTracked,
   shouldShowDeployDots,
   collectSearchPages,
@@ -424,27 +427,27 @@ describe("capMergedGroups", () => {
 });
 
 describe("settlePollResults", () => {
-  const prev = { mine: ["m0"], reviews: ["r0"], merged: ["g0"] };
+  const prev = { mine: ["m0"], reviewed: ["r0"], merged: ["g0"] };
 
   it("publishes fresh values when every query fulfills", () => {
     const next = settlePollResults(
-      { mine: fulfilled(["m1"]), reviews: fulfilled(["r1"]), merged: fulfilled(["g1"]) },
+      { mine: fulfilled(["m1"]), reviewed: fulfilled(["r1"]), merged: fulfilled(["g1"]) },
       prev,
     );
-    assert.deepEqual(next, { mine: ["m1"], reviews: ["r1"], merged: ["g1"] });
+    assert.deepEqual(next, { mine: ["m1"], reviewed: ["r1"], merged: ["g1"] });
   });
 
   it("retains the last-known value for a single failing query", () => {
     const next = settlePollResults(
-      { mine: fulfilled(["m1"]), reviews: rejected(new Error("HTTP 502")), merged: fulfilled(["g1"]) },
+      { mine: fulfilled(["m1"]), reviewed: rejected(new Error("HTTP 502")), merged: fulfilled(["g1"]) },
       prev,
     );
-    assert.deepEqual(next, { mine: ["m1"], reviews: ["r0"], merged: ["g1"] });
+    assert.deepEqual(next, { mine: ["m1"], reviewed: ["r0"], merged: ["g1"] });
   });
 
   it("retains all last-known values when every query fails", () => {
     const next = settlePollResults(
-      { mine: rejected(new Error("a")), reviews: rejected(new Error("b")), merged: rejected(new Error("c")) },
+      { mine: rejected(new Error("a")), reviewed: rejected(new Error("b")), merged: rejected(new Error("c")) },
       prev,
     );
     assert.deepEqual(next, prev);
@@ -455,13 +458,13 @@ describe("settlePollResults", () => {
     const next = settlePollResults(
       {
         mine: fulfilled(["m1"]),
-        reviews: fulfilled(["r1"]),
+        reviewed: fulfilled(["r1"]),
         merged: fulfilled(["g1"]),
         assigned: fulfilled(["a1"]),
       },
       withAssigned,
     );
-    assert.deepEqual(next, { mine: ["m1"], reviews: ["r1"], merged: ["g1"], assigned: ["a1"] });
+    assert.deepEqual(next, { mine: ["m1"], reviewed: ["r1"], merged: ["g1"], assigned: ["a1"] });
   });
 
   it("retains the last-known 'assigned' value when only that query fails", () => {
@@ -469,13 +472,120 @@ describe("settlePollResults", () => {
     const next = settlePollResults(
       {
         mine: fulfilled(["m1"]),
-        reviews: fulfilled(["r1"]),
+        reviewed: fulfilled(["r1"]),
         merged: fulfilled(["g1"]),
         assigned: rejected(new Error("Resource limits for this query exceeded")),
       },
       withAssigned,
     );
     assert.deepEqual(next.assigned, ["a0"]);
+  });
+});
+
+describe("reviewRequestState", () => {
+  const user = (login) => ({ requestedReviewer: { __typename: "User", login } });
+  const team = () => ({ requestedReviewer: { __typename: "Team" } });
+  const node = (requests = [], reviewers = []) => ({
+    reviewRequests: { nodes: requests },
+    latestReviews: { nodes: reviewers.map((login) => ({ state: "APPROVED", author: { login, __typename: "User" } })) },
+  });
+
+  it("is requested when the PR still lists the viewer, case-insensitively", () => {
+    assert.deepEqual(reviewRequestState(node([user("Viewer")]), "viewer"), { requestedOfMe: true, reviewedByMe: false });
+  });
+
+  it("is not requested once the viewer's review consumed the request", () => {
+    assert.deepEqual(reviewRequestState(node([user("alice")], ["viewer"]), "viewer"), { requestedOfMe: false, reviewedByMe: true });
+  });
+
+  it("does not count a team request as a personal one", () => {
+    assert.equal(reviewRequestState(node([team()]), "viewer").requestedOfMe, false);
+  });
+
+  it("treats a truncated request list without the viewer as still requested", () => {
+    const truncated = { ...node([user("alice")]), reviewRequests: { totalCount: 25, nodes: [user("alice")] } };
+    assert.equal(reviewRequestState(truncated, "viewer").requestedOfMe, true);
+  });
+
+  it("is not requested when a complete request list omits the viewer", () => {
+    const complete = { ...node([user("alice")]), reviewRequests: { totalCount: 1, nodes: [user("alice")] } };
+    assert.equal(reviewRequestState(complete, "viewer").requestedOfMe, false);
+  });
+
+  it("stays requested after a re-request on a PR the viewer already reviewed", () => {
+    assert.deepEqual(reviewRequestState(node([user("viewer")], ["viewer"]), "viewer"), { requestedOfMe: true, reviewedByMe: true });
+  });
+
+  it("treats every PR as requested when the viewer login is unknown", () => {
+    assert.deepEqual(reviewRequestState(node([], ["viewer"]), null), { requestedOfMe: true, reviewedByMe: false });
+  });
+
+  it("handles a node with no request or review data", () => {
+    assert.deepEqual(reviewRequestState({}, "viewer"), { requestedOfMe: false, reviewedByMe: false });
+  });
+});
+
+describe("splitReviewGroups", () => {
+  const pr = (n, extra = {}) => ({ url: `https://github.com/o/r/pull/${n}`, ci: "passing", createdAt: `2026-01-0${n}T00:00:00Z`, ...extra });
+  const urls = (groups) => groups.map((g) => [g.repo, g.prs.map((p) => p.url.split("/").pop())]);
+
+  it("keeps still-requested PRs pending and moves stale search hits to reviewed", () => {
+    const { assigned, reviewed } = splitReviewGroups(
+      [{ repo: "r", prs: [pr(1, { requestedOfMe: true }), pr(2, { requestedOfMe: false })] }],
+      [],
+    );
+    assert.deepEqual(urls(assigned), [["r", ["1"]]]);
+    assert.deepEqual(urls(reviewed), [["r", ["2"]]]);
+  });
+
+  it("adds reviewed-by results once, never duplicating a pending PR", () => {
+    const { assigned, reviewed } = splitReviewGroups(
+      [{ repo: "r", prs: [pr(1, { requestedOfMe: true }), pr(2, { requestedOfMe: false })] }],
+      [{ repo: "r", prs: [pr(1), pr(2), pr(3)] }, { repo: "s", prs: [pr(4)] }],
+    );
+    assert.deepEqual(urls(assigned), [["r", ["1"]]]);
+    assert.deepEqual(urls(reviewed), [["r", ["2", "3"]], ["s", ["4"]]]);
+  });
+
+  it("keeps a reviewed-by row pending when the PR still requests the viewer", () => {
+    const { assigned, reviewed } = splitReviewGroups(
+      [{ repo: "r", prs: [pr(1, { requestedOfMe: true })] }],
+      [{ repo: "r", prs: [pr(1, { requestedOfMe: true }), pr(2, { requestedOfMe: true }), pr(3, { requestedOfMe: false })] }],
+    );
+    assert.deepEqual(urls(assigned), [["r", ["1", "2"]]]);
+    assert.deepEqual(urls(reviewed), [["r", ["3"]]]);
+  });
+
+  it("returns empty buckets for empty input", () => {
+    assert.deepEqual(splitReviewGroups([], []), { assigned: [], reviewed: [] });
+  });
+});
+
+describe("settleReviewResults", () => {
+  const requestedGroups = [{ repo: "r", prs: [
+    { url: "u1", requestedOfMe: true },
+    { url: "u2", requestedOfMe: false },
+  ] }];
+  const reviewedGroups = [{ repo: "r", prs: [{ url: "u3" }] }];
+  const prUrls = (result) => result.value.flatMap((g) => g.prs.map((p) => p.url));
+
+  it("splits both searches into fulfilled assigned and reviewed results", () => {
+    const { assigned, reviewed } = settleReviewResults(fulfilled(requestedGroups), fulfilled(reviewedGroups));
+    assert.deepEqual(prUrls(assigned), ["u1"]);
+    assert.deepEqual([...prUrls(reviewed)].sort(), ["u2", "u3"]);
+  });
+
+  it("still refreshes assigned when only the reviewed-by search fails", () => {
+    const failure = rejected(new Error("HTTP 502"));
+    const { assigned, reviewed } = settleReviewResults(fulfilled(requestedGroups), failure);
+    assert.deepEqual(prUrls(assigned), ["u1"]);
+    assert.equal(reviewed, failure);
+  });
+
+  it("rejects both buckets when the request search fails, so each keeps its last value", () => {
+    const failure = rejected(new Error("HTTP 502"));
+    const next = settlePollResults(settleReviewResults(failure, fulfilled(reviewedGroups)), { assigned: ["a0"], reviewed: ["r0"] });
+    assert.deepEqual(next, { assigned: ["a0"], reviewed: ["r0"] });
   });
 });
 
