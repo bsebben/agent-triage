@@ -99,6 +99,12 @@ query($q: String!, $n: Int!, $after: String) {
           pageInfo { hasNextPage }
           nodes { isResolved isOutdated comments(first: 1) { nodes { author { login __typename } } } }
         }
+        # Authoritative "still awaiting review" list; the search index lags it. A 50-PR
+        # page with this field costs 8 points.
+        reviewRequests(first: 20) {
+          totalCount
+          nodes { requestedReviewer { __typename ... on User { login } } }
+        }
       }
     }
   }
@@ -106,7 +112,7 @@ query($q: String!, $n: Int!, $after: String) {
 
 let cfg;
 let onUpdateCb = () => {};
-let data = { mine: [], reviews: [], merged: [], assigned: [] };
+let data = { mine: [], merged: [], assigned: [], reviewed: [] };
 
 async function init(tabConfig, onUpdate) {
   cfg = { ...defaults, ...tabConfig };
@@ -145,22 +151,22 @@ async function poll() {
   // allSettled keeps the queries independent: a single failing query (e.g. a GitHub 502)
   // retains its last-known data while the others still update, instead of failing the
   // whole poll and letting the display go stale.
-  const [mine, reviews, merged, assigned] = await Promise.allSettled([
+  const [mine, requested, reviewedBy, merged] = await Promise.allSettled([
     searchPrs(mineQueries("is:pr is:open archived:false"), () => true, prPriority),
-    // `review-requested:@me` includes requests routed via a team, so this matches far more
-    // than fits in the row ceiling. `sort:updated-desc` makes the truncation deterministic
-    // (most recently updated first) instead of an arbitrary slice of a drifting result set —
-    // same rationale as the merged query below.
-    searchPrs("is:pr is:open archived:false review-requested:@me draft:false sort:updated-desc", (pr) => !pr.isDraft, reviewPriority),
+    // Requests addressed to me personally rather than to one of my teams. The search index
+    // lags the PR record, so a PR keeps matching for a while after my review consumed the
+    // request; settleReviewResults re-checks each row against its own reviewRequests.
+    searchPrs("is:pr is:open archived:false user-review-requested:@me draft:false", (pr) => !pr.isDraft, reviewPriority),
+    // `sort:updated-desc` makes any truncation deterministic (most recently updated first)
+    // instead of an arbitrary slice of a drifting result set — same as the merged query.
+    // `-author:@me` because replying to a review thread on my own PR counts as a review.
+    searchPrs("is:pr is:open archived:false reviewed-by:@me -author:@me draft:false sort:updated-desc", (pr) => !pr.isDraft, reviewPriority),
     // GitHub search has no merged-date sort, so `sort:updated-desc` is the closest
     // proxy to skew the returned window toward the most recent merges.
     searchMerged(mineQueries(`is:pr archived:false is:merged merged:>=${mergedSince} sort:updated-desc`)),
-    // Requests addressed to me personally rather than to one of my teams. Every row is a
-    // direct request by construction, so no client-side filtering is needed.
-    searchPrs("is:pr is:open archived:false user-review-requested:@me draft:false", (pr) => !pr.isDraft, reviewPriority),
   ]);
 
-  data = settlePollResults({ mine, reviews, merged, assigned }, data);
+  data = settlePollResults({ mine, merged, ...settleReviewResults(requested, reviewedBy) }, data);
   // Only re-enrich when the merged query actually refreshed; on failure the retained
   // groups were already enriched by an earlier poll. Deploy dots fill in via a follow-up
   // onUpdate from enrichInBackground so the deploy-status fetch never blocks the initial
@@ -182,6 +188,54 @@ export function settlePollResults(results, prev) {
     }
   }
   return next;
+}
+
+// Turns the two review searches into the settled `assigned` (still awaiting my review) and
+// `reviewed` (open PRs I was requested on or have reviewed, no longer awaiting me) results.
+// `assigned` only needs the request search, so it still refreshes when the reviewed-by
+// search fails; `reviewed` needs both, and retains its last-known value if either fails.
+export function settleReviewResults(requested, reviewedBy) {
+  if (requested.status !== "fulfilled") return { assigned: requested, reviewed: requested };
+  const reviewedGroups = reviewedBy.status === "fulfilled" ? reviewedBy.value : [];
+  const { assigned, reviewed } = splitReviewGroups(requested.value, reviewedGroups);
+  return {
+    assigned: { status: "fulfilled", value: assigned },
+    reviewed: reviewedBy.status === "fulfilled" ? { status: "fulfilled", value: reviewed } : reviewedBy,
+  };
+}
+
+// A row from either search is pending while the PR itself still lists me as a requested
+// reviewer, since the index lags in both directions (a re-request after my review may not
+// have reached `user-review-requested:@me` yet). Everything else lands in `reviewed`.
+// Each PR appears once, with pending taking precedence.
+export function splitReviewGroups(requestedGroups, reviewedGroups, sortFn = reviewPriority) {
+  const pending = [];
+  const rest = [];
+  for (const group of [...requestedGroups, ...reviewedGroups]) {
+    for (const pr of group.prs) (pr.requestedOfMe ? pending : rest).push([group.repo, pr]);
+  }
+  const seen = new Set();
+  const once = ([, pr]) => !seen.has(pr.url) && seen.add(pr.url);
+  const assigned = pending.filter(once);
+  const reviewed = rest.filter(once);
+  return { assigned: groupByRepo(assigned, sortFn), reviewed: groupByRepo(reviewed, sortFn) };
+}
+
+// [repoName, pr] pairs -> [{ repo, prs }], each group sorted by priority and the groups
+// ordered largest first.
+function groupByRepo(entries, sortFn) {
+  const byRepo = new Map();
+  for (const [repo, pr] of entries) {
+    if (!byRepo.has(repo)) byRepo.set(repo, []);
+    byRepo.get(repo).push(pr);
+  }
+  const groups = [];
+  for (const [repo, prs] of byRepo) {
+    sortPrsByPriority(prs, sortFn);
+    groups.push({ repo, prs });
+  }
+  groups.sort((a, b) => b.prs.length - a.prs.length);
+  return groups;
 }
 
 // "Mine" covers PRs I authored and PRs I took over from someone else (assigned to me).
@@ -486,25 +540,17 @@ async function searchPrs(queries, filter, sortFn) {
   console.log(`[pulls] got ${nodes.length} results`);
 
   const orgFilter = cfg.orgFilter;
-  const byRepo = new Map();
+  const entries = [];
 
   for (const node of nodes) {
     const repo = node.repository.nameWithOwner;
     if (orgFilter && !orgFilter.includes(repo.split("/")[0])) continue;
     const pr = summarize(node);
     if (!filter(pr)) continue;
-    const repoName = repo.split("/")[1];
-    if (!byRepo.has(repoName)) byRepo.set(repoName, []);
-    byRepo.get(repoName).push(pr);
+    entries.push([repo.split("/")[1], pr]);
   }
 
-  const groups = [];
-  for (const [repo, prs] of byRepo) {
-    sortPrsByPriority(prs, sortFn);
-    groups.push({ repo, prs });
-  }
-  groups.sort((a, b) => b.prs.length - a.prs.length);
-  return groups;
+  return groupByRepo(entries, sortFn);
 }
 
 function summarize(node) {
@@ -528,7 +574,23 @@ function summarize(node) {
     status,
     ci,
     reviewers: summarizeReviewers(node, { viewerLogin }),
+    ...reviewRequestState(node, viewerLogin),
   };
+}
+
+// Whether the PR itself still lists the viewer as a requested reviewer (a team request
+// doesn't count), and whether the viewer has submitted a review. With no viewer login, or
+// a request list cut off before the viewer could appear in it, the PR is treated as still
+// requested, so missing data never hides it from the Reviews tab.
+export function reviewRequestState(node, viewerLogin) {
+  const viewer = viewerLogin?.toLowerCase();
+  if (!viewer) return { requestedOfMe: true, reviewedByMe: false };
+  const requests = node.reviewRequests?.nodes || [];
+  const truncated = (node.reviewRequests?.totalCount ?? 0) > requests.length;
+  const requestedOfMe = truncated || requests.some(({ requestedReviewer: r }) =>
+    r?.__typename === "User" && r.login?.toLowerCase() === viewer);
+  const reviewedByMe = (node.latestReviews?.nodes || []).some((r) => r.author?.login?.toLowerCase() === viewer);
+  return { requestedOfMe, reviewedByMe };
 }
 
 // Ready-to-merge mirrors prIsReady in pulls.client.js so the top of the Mine tab

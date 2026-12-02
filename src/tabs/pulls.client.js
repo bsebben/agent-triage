@@ -3,7 +3,7 @@
 let pullsSubTab = "mine";
 let pullsAuthorFilter = "";
 let pullsStatusFilter = "";
-let pullsDirectFilter = true;
+let pullsPendingOnly = true;
 const collapsedPullRepos = new Set();
 
 function collectAuthors(groups) {
@@ -64,13 +64,12 @@ function countUrls(groups, predicate) {
 // in the ready pill. A pill is omitted entirely when its count is zero.
 //
 // Both counts come from searches that fit inside the fetch row ceiling, so both are
-// exact. The team-inclusive `reviews` search is deliberately excluded: it matches
-// several hundred PRs against a 100-row ceiling, so any count drawn from it is
-// silently truncated, and it is dominated by PRs a teammate will pick up instead.
+// exact. Requests routed only via a team are never fetched: that search matches several
+// hundred PRs, and it is dominated by PRs a teammate will pick up instead.
 //
-// GitHub drops a PR from the direct-review search once a review is submitted, and
-// re-adds it if that review is later dismissed, so that pill tracks what is genuinely
-// outstanding without extra filtering.
+// The review pill counts `assigned`, which the server has already narrowed to PRs that
+// still list you as a requested reviewer. The search alone keeps returning a PR for a
+// while after your review consumed the request, so it is not trusted for this count.
 function pullsBadge(pulls) {
   const ready = countUrls(pulls.mine, prIsReady);
   const mine = countUrls(pulls.mine, prNeedsAction);
@@ -115,10 +114,10 @@ function renderPulls() {
     queue.innerHTML = `<div class="empty-state">${hint}</div>`;
     return;
   }
-  const pulls = state.pulls || { mine: [], reviews: [], merged: [], assigned: [] };
-  // "Assigned to me" is its own server-side search (requests addressed to me personally,
-  // complete), not a filter over the team-inclusive list — so the toggle picks a bucket.
-  const source = pullsDirectFilter ? (pulls.assigned || []) : pulls.reviews;
+  const pulls = state.pulls || { mine: [], merged: [], assigned: [], reviewed: [] };
+  const source = pullsPendingOnly
+    ? (pulls.assigned || [])
+    : mergeReviewGroups(pulls.assigned, pulls.reviewed);
   const mineGroups = pulls.mine;
   const mineCount = mineGroups.reduce((n, g) => n + g.prs.length, 0);
   const reviewCount = source.reduce((n, g) => n + g.prs.length, 0);
@@ -166,13 +165,13 @@ function renderPulls() {
     html += `<div class="pulls-filter-bar">`;
     if (authors.length > 1) html += renderAuthorFilter(authors);
     if (statuses.length > 1) html += renderStatusFilter(statuses);
-    html += `<button class="pulls-filter-btn${pullsDirectFilter ? " active" : ""}" onclick="togglePullsDirectFilter()">Assigned to me</button>`;
+    html += `<button class="pulls-filter-btn${pullsPendingOnly ? " active" : ""}" onclick="togglePullsPendingOnly()" title="Only PRs still awaiting your review">Pending only</button>`;
     html += `</div>`;
     let filtered = filterGroupsByAuthor(source, pullsAuthorFilter);
     filtered = filterGroupsByStatus(filtered, pullsStatusFilter);
     const filteredCount = filtered.reduce((n, g) => n + g.prs.length, 0);
     if (filteredCount === 0) {
-      html += `<div class="empty-state">No review requests</div>`;
+      html += `<div class="empty-state">${pullsPendingOnly ? "No review requests" : "No open reviews"}</div>`;
     } else {
       html += filtered.map((g) => renderPullGroup(g, true, "reviews", pullsCfg.slaDays)).join("");
     }
@@ -215,8 +214,8 @@ function setPullsAuthorFilter(author) {
   renderPulls();
 }
 
-function togglePullsDirectFilter() {
-  pullsDirectFilter = !pullsDirectFilter;
+function togglePullsPendingOnly() {
+  pullsPendingOnly = !pullsPendingOnly;
   renderPulls();
 }
 
@@ -224,8 +223,26 @@ function switchPullsTab(tab) {
   pullsSubTab = tab;
   pullsAuthorFilter = "";
   pullsStatusFilter = "";
-  pullsDirectFilter = true;
+  pullsPendingOnly = true;
   renderPulls();
+}
+
+// Combines repo groups from several buckets, keeping each PR once (first bucket wins) so
+// pending rows sort above reviewed ones within a repo.
+function mergeReviewGroups(...lists) {
+  const byRepo = new Map();
+  const seen = new Set();
+  for (const groups of lists) {
+    for (const g of groups || []) {
+      for (const pr of g.prs) {
+        if (seen.has(pr.url)) continue;
+        seen.add(pr.url);
+        if (!byRepo.has(g.repo)) byRepo.set(g.repo, []);
+        byRepo.get(g.repo).push(pr);
+      }
+    }
+  }
+  return [...byRepo].map(([repo, prs]) => ({ repo, prs })).sort((a, b) => b.prs.length - a.prs.length);
 }
 
 function togglePullRepo(key, header) {
@@ -429,9 +446,19 @@ function reviewerGroupsHtml(reviewers) {
   return reviewerGroup("human", reviewers.human, t, unknownThreads) + reviewerGroup("bot", reviewers.bot, t);
 }
 
+// Marks a Reviews row that no longer awaits you, so it stands apart from pending ones
+// when "Pending only" is off.
+function yourReviewPill(pr) {
+  if (pr.requestedOfMe !== false) return "";
+  const title = pr.reviewedByMe ? "You reviewed this PR" : "Your review is no longer requested";
+  const icon = pr.reviewedByMe ? iconCheck() : iconDash();
+  return `<span class="pull-rev-group pull-rev-yours" title="${title}" aria-label="${title}"><span class="pull-ci-label">You</span>${icon}</span>`;
+}
+
 // One cell so the narrow layout keeps both on the bottom row without widening the action column.
-function reviewsCell(pr) {
-  return `<td class="pull-reviews"><span class="pull-pills">${reviewerGroupsHtml(pr.reviewers)}${ciCell(pr.ci)}</span></td>`;
+function reviewsCell(pr, subTab) {
+  const yours = subTab === "reviews" ? yourReviewPill(pr) : "";
+  return `<td class="pull-reviews"><span class="pull-pills">${yours}${reviewerGroupsHtml(pr.reviewers)}${ciCell(pr.ci)}</span></td>`;
 }
 
 function renderPullRow(pr, showAuthor, repo, subTab, slaDays) {
@@ -443,7 +470,7 @@ function renderPullRow(pr, showAuthor, repo, subTab, slaDays) {
   const statusCells = subTab === "merged"
     ? `<td class="pull-deploy">${deployDots(pr.deploy, pr.repoTracked, pr.deployLinks)}</td>`
     : `<td class="pull-num">#${pr.number}</td>
-    ${reviewsCell(pr)}`;
+    ${reviewsCell(pr, subTab)}`;
   const level = slaLevel(pr, slaDays);
   const rowClass = (level ? ` pull-row-sla-${level}` : "")
     + (subTab === "mine" && prIsReady(pr) ? " pull-row-mergeable" : "");

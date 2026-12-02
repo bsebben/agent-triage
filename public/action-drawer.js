@@ -4,10 +4,8 @@ let drawerEl = null;
 let closeDrawer = null;
 
 function findPrByUrl(url) {
-  const pulls = state.pulls || { mine: [], reviews: [], merged: [], assigned: [] };
-  // `assigned` is searched separately and isn't a subset of the truncated `reviews` list,
-  // so a directly-requested PR can be rendered without appearing in any other bucket.
-  const buckets = { mine: pulls.mine, reviews: pulls.reviews, merged: pulls.merged, assigned: pulls.assigned || [] };
+  const pulls = state.pulls || { mine: [], merged: [], assigned: [], reviewed: [] };
+  const buckets = { mine: pulls.mine, merged: pulls.merged, assigned: pulls.assigned || [], reviewed: pulls.reviewed || [] };
   for (const [bucket, list] of Object.entries(buckets)) {
     for (const group of list) {
       for (const pr of group.prs) {

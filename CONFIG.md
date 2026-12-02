@@ -81,13 +81,13 @@ The tab's badge shows up to two pills, each omitted when its count is zero:
 | Pill | Colour | Counts |
 |------|--------|--------|
 | yours | blue | your own open PRs that are approved, have review comments, failed the merge queue, or have failing CI |
-| reviews | yellow | PRs where you are assigned directly as a reviewer — the same set the Reviews sub-tab shows with "Assigned to me" on |
+| reviews | yellow | PRs where you still have an open review request — the same set the Reviews sub-tab shows with "Pending only" on |
 
 Two separate pills rather than one `a / b` figure: a single pill reads as a ratio. The blue/yellow pairing is the widest-separated pair among the existing colour tokens, and each pill has its own tooltip, so the distinction never rests on colour alone.
 
-GitHub drops a PR from the direct-review search once you submit a review, and re-adds it if your review is later dismissed, so that pill tracks what's genuinely outstanding without extra filtering.
+GitHub's search keeps returning a PR for a while after your review consumes the request, so each result is checked against the PR's own list of requested reviewers before it counts. A PR whose author re-requests your review counts again.
 
-**Review requests routed to you only via a team are not counted.** That search matches several hundred PRs against a 100-row fetch ceiling, so any count drawn from it is silently truncated — and it is dominated by PRs a teammate will pick up instead. Both pills come from searches that fit well inside the ceiling, so both are exact.
+**Review requests routed to you only via a team are not counted or listed.** That search matches several hundred PRs against a 100-row fetch ceiling, so any count drawn from it is silently truncated — and it is dominated by PRs a teammate will pick up instead. Both pills come from searches that fit well inside the ceiling, so both are exact.
 
 ### Tickets Tab
 

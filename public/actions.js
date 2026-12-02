@@ -67,7 +67,7 @@ const prActions = [
   },
 ];
 
-// `onlyBuckets` limits an action to PRs found in those pulls buckets (mine/reviews/assigned/merged).
+// `onlyBuckets` limits an action to PRs found in those pulls buckets (mine/assigned/reviewed/merged).
 function isActionAvailable(action, bucket) {
   return !action.onlyBuckets || action.onlyBuckets.includes(bucket);
 }
