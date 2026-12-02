@@ -44,9 +44,9 @@ describe("marketplace manifest", () => {
     }
   });
 
-  it("ships pr-explain, pr-steward and triage-tasks in the agent-triage plugin", () => {
+  it("ships pr-discuss, pr-explain, pr-steward and triage-tasks in the agent-triage plugin", () => {
     const skills = readdirSync(join(ROOT, "plugins/agent-triage/skills")).sort();
-    assert.deepEqual(skills, ["pr-explain", "pr-steward", "triage-tasks"]);
+    assert.deepEqual(skills, ["pr-discuss", "pr-explain", "pr-steward", "triage-tasks"]);
     assert.ok(!existsSync(join(ROOT, "skills/triage-tasks.md")), "triage-tasks lives only in the plugin");
   });
 
