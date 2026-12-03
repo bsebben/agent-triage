@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.74.1] - 2026-12-03
+
+### Fixed
+
+- Actions that need a bundled skill (Explain it, Discuss it, Autopilot and the rest) close the action drawer as soon as you click, instead of waiting several seconds for the skill-installed check. The workspace still starts once the check passes, and the install dialog still appears if the skill is missing.
+
 ## [1.74.0] - 2026-12-03
 
 ### Added
