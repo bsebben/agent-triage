@@ -7,6 +7,7 @@ import { createContext, runInContext } from "node:vm";
 let skillReady;
 let skillChecks;
 let opened;
+let openOptions;
 
 const sandbox = {
   state: { tabStatus: { tickets: { available: true, pillStatuses: [] } }, tickets: [] },
@@ -22,8 +23,9 @@ const sandbox = {
   },
   setTimeout: () => 0,
   clearTimeout: () => {},
-  openTicketSweepModal: async () => {
+  openTicketSweepModal: async (options) => {
     opened += 1;
+    openOptions.push(options);
   },
 };
 createContext(sandbox);
@@ -38,6 +40,7 @@ beforeEach(() => {
   skillReady = true;
   skillChecks = [];
   opened = 0;
+  openOptions = [];
   sandbox.queue.innerHTML = "";
   sandbox.state.tickets = [{ key: "P-1", summary: "parent", url: "https://x/P-1", tickets: [ticket("P-2", "In Progress")] }];
 });
@@ -67,6 +70,40 @@ describe("ticket sweep button", () => {
     sandbox.renderTickets();
     assert.match(sandbox.queue.innerHTML, /class="tickets-sweep-btn"/);
     assert.match(sandbox.queue.innerHTML, /class="sweep-spinner"/);
+  });
+
+  it("reopens the popup with the result when a watched run finishes, once", async () => {
+    const serveJob = (job) => {
+      sandbox.fetch = async () => ({ json: async () => ({ job }) });
+    };
+    serveJob({ phase: "previewing" });
+    await sandbox.trackTicketSweep();
+    assert.equal(opened, 0);
+
+    serveJob({ phase: "preview", preview: {} });
+    await sandbox.trackTicketSweep();
+    assert.equal(opened, 1);
+    assert.equal(JSON.stringify(openOptions), JSON.stringify([{ showExisting: true }]));
+
+    await sandbox.trackTicketSweep();
+    assert.equal(opened, 1);
+  });
+
+  it("reopens the popup when a run ends in an error", async () => {
+    const serveJob = (job) => {
+      sandbox.fetch = async () => ({ json: async () => ({ job }) });
+    };
+    serveJob({ phase: "applying", moves: [] });
+    await sandbox.trackTicketSweep();
+    serveJob({ phase: "error", failedDuring: "apply", error: "boom" });
+    await sandbox.trackTicketSweep();
+    assert.equal(opened, 1);
+  });
+
+  it("does not open the popup on load when no run was watched", async () => {
+    sandbox.fetch = async () => ({ json: async () => ({ job: { phase: "preview", preview: {} } }) });
+    await sandbox.trackTicketSweep();
+    assert.equal(opened, 0);
   });
 
   it("treats an unreachable server as idle", async () => {
