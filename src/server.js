@@ -17,7 +17,7 @@ import { buildConfigSchema } from "./config-schema.js";
 import { UpdateChecker } from "./update-checker.js";
 import { detectCmuxVersion } from "./cmux-version.js";
 import * as plugins from "./plugins.js";
-import { SKILLS, status as skillStatus, install as installSkill, manualCommands as skillManualCommands, updateCommands as skillUpdateCommands } from "./skills.js";
+import { SKILLS, PLUGIN_NAME, describe as describeSkill, status as skillStatus, install as installSkill, manualCommands as skillManualCommands, updateCommands as skillUpdateCommands } from "./skills.js";
 import { INTEGRATIONS, status as integrationStatus, enable as enableIntegration, disable as disableIntegration, isDecided as integrationIsDecided, dismiss as dismissIntegration } from "./integrations.js";
 import { refreshSession, refreshAll, refreshingIds } from "./refresh.js";
 import { startHeartbeat } from "./heartbeat.js";
@@ -321,11 +321,13 @@ const server = createServer(async (req, res) => {
     if (req.url === "/api/skills" && req.method === "GET") {
       const list = await Promise.all(
         SKILLS.map(async (s) => {
-          const state = await skillStatus(s.id);
+          const { state, adds } = await describeSkill(s.id);
           return {
             id: s.id,
             name: s.name,
             description: s.description,
+            pluginName: PLUGIN_NAME,
+            adds,
             state,
             installed: state === "installed",
             manualCommands: state === "outdated" ? skillUpdateCommands(s.id) : skillManualCommands(s.id),

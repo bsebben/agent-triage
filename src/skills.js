@@ -17,6 +17,8 @@ export function marketplaceSource() {
   return process.env.AGENT_TRIAGE_MARKETPLACE_SOURCE || DEFAULT_SOURCE;
 }
 
+export const PLUGIN_NAME = "Agent Triage";
+
 export const SKILLS = [
   {
     id: "pr-steward",
@@ -86,18 +88,29 @@ export function updateCommands(id) {
 // "installed" | "outdated" | "missing". Any failure reads as missing: "can't confirm" and "missing" call for the same UI.
 // "outdated" means the plugin is enabled but its cached copy predates this skill: Claude Code caches plugins per
 // commit and never refreshes them on its own, and re-running install doesn't pull a newer commit.
-export async function status(id, { execFileFn } = {}) {
+export async function status(id, opts) {
+  return (await describe(id, opts)).state;
+}
+
+const brief = ({ id, name, description }) => ({ id, name, description });
+
+// `adds` is what installing or updating brings in: every registered skill of the plugin that
+// the cached copy lacks, or all of them when the plugin isn't installed.
+export async function describe(id, { execFileFn } = {}) {
   const skill = findSkill(id);
+  const siblings = SKILLS.filter((s) => s.plugin === skill.plugin && s.marketplace === skill.marketplace);
+  const missing = { state: "missing", adds: siblings.map(brief) };
   try {
     const { stdout } = await run(["plugin", "list", "--json"], execFileFn);
     const plugins = JSON.parse(stdout);
     const wanted = `${skill.plugin}@${skill.marketplace}`;
     const plugin = Array.isArray(plugins) && plugins.find((p) => p.id === wanted && p.enabled);
-    if (!plugin) return "missing";
-    if (plugin.installPath && !existsSync(join(plugin.installPath, "skills", skill.id, "SKILL.md"))) return "outdated";
-    return "installed";
+    if (!plugin) return missing;
+    const shipped = (s) => !plugin.installPath || existsSync(join(plugin.installPath, "skills", s.id, "SKILL.md"));
+    if (!shipped(skill)) return { state: "outdated", adds: siblings.filter((s) => !shipped(s)).map(brief) };
+    return { state: "installed", adds: [] };
   } catch {
-    return "missing";
+    return missing;
   }
 }
 

@@ -2381,6 +2381,16 @@ body.shift-held .drawer-action-btn .btn-label-dangerous { display: inline; }
   color: var(--clr-error);
 }
 
+.skill-adds {
+  margin: 8px 0;
+  padding-left: 18px;
+  font-size: 12px;
+}
+
+.skill-adds li {
+  margin-bottom: 4px;
+}
+
 .skill-commands {
   margin: 8px 0;
   padding: 8px 10px;
