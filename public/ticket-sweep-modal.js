@@ -51,7 +51,7 @@ function renderSweepProgress(text) {
 
 function renderTicketSweepJob(job) {
   if (!job || job.phase === "previewing") {
-    return renderSweepProgress("Checking your tickets against your PRs. This takes a minute or two and runs in the background, so you can close this and come back.");
+    return renderSweepProgress("Checking your tickets against your PRs. This takes a minute or two and runs in the background. You can close this; it reopens when the sweep is done.");
   }
   if (job.phase === "applying") {
     return renderSweepProgress(`Moving ${job.moves.length} ticket${job.moves.length === 1 ? "" : "s"}…`);
@@ -80,7 +80,7 @@ function renderTicketSweepJob(job) {
 
 let ticketSweepModalOpen = false;
 
-async function openTicketSweepModal() {
+async function openTicketSweepModal({ showExisting = false } = {}) {
   if (ticketSweepModalOpen) return;
   ticketSweepModalOpen = true;
   const panel = document.createElement("div");
@@ -180,7 +180,7 @@ async function openTicketSweepModal() {
   try {
     job = await getJob();
   } catch { /* fall through to a fresh preview */ }
-  // A preview the user closed before applying is still worth showing; anything finished is stale.
-  if (job && (job.phase === "previewing" || job.phase === "applying" || job.phase === "preview")) return refresh();
+  // A preview the user closed before applying is still worth showing; any other finished job is stale unless a run just ended.
+  if (job && (showExisting || job.phase === "previewing" || job.phase === "applying" || job.phase === "preview")) return refresh();
   return startPreview();
 }

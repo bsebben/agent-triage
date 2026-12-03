@@ -91,6 +91,7 @@ async function startTicketSweep(btn) {
 
 let ticketSweepRunning = false;
 let ticketSweepTrackTimer = null;
+let ticketSweepWasRunning = false;
 
 function setTicketSweepRunning(running) {
   ticketSweepRunning = running;
@@ -101,16 +102,23 @@ function setTicketSweepRunning(running) {
   }
 }
 
-// Runs independently of the popup so the button keeps spinning after the popup is closed.
+// Runs independently of the popup so the button keeps spinning after the popup is closed, and
+// reopens the popup with the result when a run that this page watched finishes.
 async function trackTicketSweep() {
   clearTimeout(ticketSweepTrackTimer);
-  let running = false;
+  let job = null;
   try {
-    const { job } = await (await fetch("/api/ticket-sweep")).json();
-    running = job?.phase === "previewing" || job?.phase === "applying";
+    ({ job } = await (await fetch("/api/ticket-sweep")).json());
   } catch { /* leave the button idle */ }
+  const running = job?.phase === "previewing" || job?.phase === "applying";
   setTicketSweepRunning(running);
-  if (running) ticketSweepTrackTimer = setTimeout(trackTicketSweep, 2000);
+  if (running) {
+    ticketSweepWasRunning = true;
+    ticketSweepTrackTimer = setTimeout(trackTicketSweep, 2000);
+  } else if (ticketSweepWasRunning) {
+    ticketSweepWasRunning = false;
+    if (job) openTicketSweepModal({ showExisting: true });
+  }
 }
 
 if (typeof fetch === "function") trackTicketSweep();
