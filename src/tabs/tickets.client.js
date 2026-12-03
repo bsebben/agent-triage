@@ -77,17 +77,13 @@ function renderTicketPill(pill) {
 
 const TICKET_SWEEP_SKILL = "ticket-sweep";
 
-// No arguments: the skill asks for the project and post-merge status, which vary by team.
 async function startTicketSweep(btn) {
   if (btn.disabled) return;
   btn.disabled = true;
   try {
     const ready = await ensureSkill(TICKET_SWEEP_SKILL);
     if (!ready) return;
-    apiPost("agent-workspace", {
-      prompt: "/agent-triage:ticket-sweep",
-      name: "Ticket sweep",
-    });
+    await openTicketSweepModal();
   } finally {
     btn.disabled = false;
   }

@@ -9,8 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- **Sweep tickets** button on the Tickets tab, which starts the `ticket-sweep` skill in a new session. If the skill isn't installed yet, the usual install dialog appears first.
-- `ticket-sweep` skill in the agent-triage plugin: compares your open Jira tickets with your PRs, proposes status moves (In Progress to In Review for non-draft PRs, merged PRs to the post-merge status), flags stories with unfinished subtasks, and applies the moves and an optional bulk label once you approve.
+- **Sweep tickets** button on the Tickets tab. It runs the `ticket-sweep` skill in the background and opens a popup listing the proposed status moves; nothing changes in Jira until you click **Apply**, which runs the moves you kept ticked in the background and shows what changed. If the skill isn't installed yet, the usual install dialog appears first.
+- `ticket-sweep` skill in the agent-triage plugin: compares your open Jira tickets with your PRs, proposes status moves (In Progress to In Review for non-draft PRs, merged PRs to the post-merge status), flags stories with unfinished subtasks, and applies the moves and an optional bulk label once you approve. `--mode preview` and `--mode apply` run it non-interactively and return JSON.
+- `tabs.tickets.sweepProject`, `sweepMergedStatus` (default `"Done"`) and `sweepLabel` config fields for the sweep, with a config migration (configVersion 4).
 
 ### Changed
 

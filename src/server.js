@@ -22,6 +22,7 @@ import { INTEGRATIONS, status as integrationStatus, enable as enableIntegration,
 import { refreshSession, refreshAll, refreshingIds } from "./refresh.js";
 import { startHeartbeat } from "./heartbeat.js";
 import { generateTitle } from "./workspace-title.js";
+import { createSweepJob } from "./ticket-sweep.js";
 import loops from "./tabs/loops.js";
 import pulls from "./tabs/pulls.js";
 import tickets from "./tabs/tickets.js";
@@ -57,6 +58,7 @@ const BOOT_ID = randomUUID();
 // Modules manage their own polling. To add a new tab: create a module, import it, add it here.
 
 const tabs = { loops, pulls, tickets, tasks };
+const ticketSweep = createSweepJob();
 
 // --- Logs ---
 
@@ -343,6 +345,26 @@ const server = createServer(async (req, res) => {
       if (!SKILLS.some((s) => s.id === id)) return jsonResponse(res, { ok: false, error: `Unknown skill: ${id}` }, 404);
       const result = await installSkill(id);
       return jsonResponse(res, { ...result, installed: (await skillStatus(id)) === "installed" });
+    }
+
+    if (req.url === "/api/ticket-sweep" && req.method === "GET") {
+      return jsonResponse(res, { job: ticketSweep.get() });
+    }
+
+    if (req.url === "/api/ticket-sweep/preview" && req.method === "POST") {
+      const result = ticketSweep.start(config.tabs.tickets);
+      return jsonResponse(res, result, result.ok ? 200 : 409);
+    }
+
+    if (req.url === "/api/ticket-sweep/apply" && req.method === "POST") {
+      const { moves } = await readBody(req);
+      const result = ticketSweep.apply(moves, config.tabs.tickets);
+      return jsonResponse(res, result, result.ok ? 200 : 400);
+    }
+
+    if (req.url === "/api/ticket-sweep/dismiss" && req.method === "POST") {
+      ticketSweep.dismiss();
+      return jsonResponse(res, { ok: true });
     }
 
     if (req.url?.startsWith("/api/refresh/") && req.method === "POST") {

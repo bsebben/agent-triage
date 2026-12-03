@@ -1,5 +1,5 @@
 {
-  "configVersion": 3,
+  "configVersion": 4,
   "keys": {
     "cmux.binary": {
       "type": "string",
@@ -88,6 +88,17 @@
       "nullable": true
     },
     "tabs.tickets.runlayerUserApiKey": {
+      "type": "string",
+      "nullable": true
+    },
+    "tabs.tickets.sweepLabel": {
+      "type": "string",
+      "nullable": true
+    },
+    "tabs.tickets.sweepMergedStatus": {
+      "type": "string"
+    },
+    "tabs.tickets.sweepProject": {
       "type": "string",
       "nullable": true
     }

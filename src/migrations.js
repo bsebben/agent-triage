@@ -56,6 +56,19 @@ export const migrations = [
       };
     },
   },
+  {
+    version: 4,
+    describe: 'add tabs.tickets sweep fields (sweepProject null, sweepMergedStatus "Done", sweepLabel null)',
+    migrate(cfg) {
+      return {
+        ...cfg,
+        tabs: {
+          ...cfg.tabs,
+          tickets: { sweepProject: null, sweepMergedStatus: "Done", sweepLabel: null, ...cfg.tabs?.tickets },
+        },
+      };
+    },
+  },
 ];
 
 export const CURRENT_CONFIG_VERSION = migrations.length;

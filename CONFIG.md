@@ -171,7 +171,33 @@ If you need to override the auto-detected URL (e.g. you have multiple Runlayer J
 }
 ```
 
-Editable in the settings UI. The clause is AND-joined onto the base query; if you also set a custom `jql` that uses a top-level `OR`, wrap it in parentheses yourself so the exclusion binds correctly.
+Editable in the settings UI. The exclusion clause is AND-joined onto the base query; if you also set a custom `jql` that uses a top-level `OR`, wrap it in parentheses yourself so the exclusion binds correctly.
+
+#### Sweep tickets
+
+The **Sweep tickets** button runs the `ticket-sweep` skill in the background (a headless `claude -p` run, no workspace opened), then lists the moves it proposes in a popup. Nothing changes in Jira until you click **Apply**, which runs the moves you kept ticked in the background and shows what changed. The run uses the `mcpproxy` Jira tools and `gh`.
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `sweepProject` | string | `null` | Jira project key to limit the sweep to. `null` sweeps every project you have tickets in |
+| `sweepMergedStatus` | string | `"Done"` | Status a ticket moves to once its PR has merged. Teams with a QA or acceptance step usually set that status here |
+| `sweepLabel` | string | `null` | Label added to every ticket the sweep moves. `null` adds none |
+
+Example — send merged tickets to Acceptance and tag them:
+
+```json
+{
+  "tabs": {
+    "tickets": {
+      "sweepProject": "ABC",
+      "sweepMergedStatus": "Acceptance",
+      "sweepLabel": "automated"
+    }
+  }
+}
+```
+
+These fields are editable in the settings UI.
 
 If auto-detection fails for cmux (required for the dashboard itself), the server exits with a clear message telling you which config field to set.
 

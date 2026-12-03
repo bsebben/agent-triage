@@ -24,7 +24,7 @@ export function cleanTitle(raw, id) {
 
 // The dashboard host's CMUX_* variables are dropped so hooks in the headless call can't
 // report against the host workspace.
-function cleanEnv() {
+export function cleanEnv() {
   return Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("CMUX_")));
 }
 

@@ -15,6 +15,8 @@ All optional; ask once for anything missing and a default doesn't fit.
 - `--in-progress`, `--in-review`, `--merged` — status names for "being worked", "PR up for review" and "PR merged". Defaults: `In Progress`, `In Review`, and `Done`. Many teams use a QA or acceptance status after merge instead of `Done`, so confirm the merged status the first time.
 - `--label <name>` — a label to add to the tickets that move, or to a list of tickets I name.
 - `--tickets <KEY,KEY,...>` — sweep only these instead of everything assigned to me.
+- `--mode preview|apply` — non-interactive runs for a caller that shows the result to me and asks there. Omitted means the interactive flow below. See [Non-interactive modes](#non-interactive-modes).
+- `--moves <json>` — apply mode only: the approved moves, `[{"key":"ABC-1","to":"In Review"}]`.
 
 ## 1. Collect tickets
 
@@ -68,6 +70,33 @@ When asked to label tickets:
 3. Read each ticket's current labels first. Setting the labels field replaces the whole list, so send the existing labels plus the new one, never the new one alone.
 
 The edit response echoes the whole ticket; read only the labels and status from it.
+
+## Non-interactive modes
+
+With `--mode`, nobody is available to answer questions: never ask, and end the reply with exactly one fenced `json` block holding the object below. Anything else in the reply is ignored.
+
+### `--mode preview`
+
+Run steps 1 to 4 and write nothing: no transitions, no label edits. Use the default status names when none are passed.
+
+```json
+{
+  "moves": [{ "key": "ABC-1", "summary": "...", "url": "https://...", "from": "In Progress", "to": "In Review", "pr": { "number": 12, "url": "https://..." } }],
+  "mismatches": [{ "key": "ABC-2", "note": "In Progress but its only PR is a draft" }],
+  "unmatchedPrs": [{ "url": "https://...", "title": "..." }],
+  "parentWarnings": [{ "key": "ABC-3", "behind": [{ "key": "ABC-4", "status": "In Progress" }] }]
+}
+```
+
+Use empty arrays for anything that doesn't apply. `to` is the status the move would end in.
+
+### `--mode apply`
+
+Do step 6 for exactly the tickets in `--moves` and nothing else: no search, no new matching. Skip the assignee check unless `--label` is given. Add the label only to tickets whose transition succeeded. A ticket that fails doesn't stop the rest.
+
+```json
+{ "results": [{ "key": "ABC-1", "to": "In Review", "ok": true }, { "key": "ABC-2", "to": "Done", "ok": false, "error": "no transition to Done" }] }
+```
 
 ## What not to do
 

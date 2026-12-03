@@ -31,6 +31,9 @@ export const defaults = {
   jql: null,
   excludeProjects: null,
   pillStatuses: "Backlog, Acceptance",
+  sweepProject: null,
+  sweepMergedStatus: "Done",
+  sweepLabel: null,
   runlayerUrl: null,
   runlayerUserApiKey: null,
 };
