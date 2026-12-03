@@ -150,6 +150,7 @@ export function createSweepJob({ run = defaultRun, now = Date.now } = {}) {
     },
     apply(moves, config) {
       if (busy()) return { ok: false, error: "A sweep is already running." };
+      if (job?.phase !== "preview") return { ok: false, error: "There is no preview to apply." };
       const clean = sanitizeMoves(moves);
       if (clean.length === 0) return { ok: false, error: "No moves to apply." };
       job = { ...job, phase: "applying", moves: clean, startedAt: now(), error: undefined };

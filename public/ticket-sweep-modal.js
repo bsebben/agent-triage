@@ -45,12 +45,16 @@ function renderSweepActions(buttons) {
   return `<div class="sweep-actions">${html}</div>`;
 }
 
+function renderSweepProgress(text) {
+  return `<div class="sweep-progress" role="status"><span class="sweep-spinner" aria-hidden="true"></span><p class="sweep-status">${text}</p></div>${renderSweepActions([["close", "Close"]])}`;
+}
+
 function renderTicketSweepJob(job) {
   if (!job || job.phase === "previewing") {
-    return `<p class="sweep-status">Checking your tickets against your PRs. This takes a minute or two and runs in the background, so you can close this and come back.</p>${renderSweepActions([["close", "Close"]])}`;
+    return renderSweepProgress("Checking your tickets against your PRs. This takes a minute or two and runs in the background, so you can close this and come back.");
   }
   if (job.phase === "applying") {
-    return `<p class="sweep-status">Moving ${job.moves.length} ticket${job.moves.length === 1 ? "" : "s"}…</p>${renderSweepActions([["close", "Close"]])}`;
+    return renderSweepProgress(`Moving ${job.moves.length} ticket${job.moves.length === 1 ? "" : "s"}…`);
   }
   if (job.phase === "error") {
     const retry = job.failedDuring === "apply" ? [] : [["retry", "Try again", true]];
@@ -74,7 +78,11 @@ function renderTicketSweepJob(job) {
     ${renderSweepActions([["dismiss", "Cancel"], ["apply", `Apply ${preview.moves.length}`, true]])}`;
 }
 
+let ticketSweepModalOpen = false;
+
 async function openTicketSweepModal() {
+  if (ticketSweepModalOpen) return;
+  ticketSweepModalOpen = true;
   const panel = document.createElement("div");
   panel.className = "modal-panel sweep-panel";
   panel.innerHTML = `
@@ -151,6 +159,7 @@ async function openTicketSweepModal() {
     }
     if (action === "retry") return startPreview();
     if (action === "apply") {
+      e.target.closest("[data-action]").disabled = true;
       const moves = [...body.querySelectorAll(".sweep-move input:checked")].map((i) => ({ key: i.dataset.key, to: i.dataset.to }));
       const result = await post("apply", { moves });
       if (!result.ok) showToast(result.error || "Could not apply the moves");
@@ -158,7 +167,12 @@ async function openTicketSweepModal() {
     }
   });
 
-  close = openOverlay(panel, { onClose: () => panel.remove() });
+  close = openOverlay(panel, {
+    onClose: () => {
+      ticketSweepModalOpen = false;
+      panel.remove();
+    },
+  });
   show(null);
   let job = null;
   try {

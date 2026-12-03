@@ -2383,6 +2383,17 @@ body.shift-held .drawer-action-btn .btn-label-dangerous { display: inline; }
 
 .sweep-panel .modal-body { overflow-y: auto; }
 .sweep-status { margin: 0 0 10px; font-size: 12px; color: var(--text-dim); }
+.sweep-progress { display: flex; align-items: flex-start; gap: 10px; }
+.sweep-progress .sweep-status { margin: 0; }
+.sweep-spinner {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--border);
+  border-top-color: var(--clr-running);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
 .sweep-error { margin: 0 0 10px; font-size: 12px; color: var(--red, #e5534b); }
 .sweep-moves { display: flex; flex-direction: column; gap: 6px; }
 .sweep-move {
