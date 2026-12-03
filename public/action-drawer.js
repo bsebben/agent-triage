@@ -167,14 +167,6 @@ function openActionDrawer(item, type, repo, bucket) {
       if (!action) return;
       const dangerous = e.shiftKey;
       const el = drawerEl;
-      if (action.requires) {
-        // The status check takes seconds; a second click in that window would dispatch twice.
-        if (btn.disabled) return;
-        btn.disabled = true;
-        const ready = await ensureSkill(action.requires);
-        btn.disabled = false;
-        if (!ready || drawerEl !== el) return;
-      }
       const body = {
         prompt: action.prompt(item),
         repo,
@@ -193,8 +185,11 @@ function openActionDrawer(item, type, repo, bucket) {
         body.jiraProject = item.key.split("-")[0];
       }
       if (dangerous) body.dangerous = true;
-      apiPost("agent-workspace", body);
       if (drawerEl === el) closeActionDrawer(); // a slow guess may have outlived this drawer
+      // The skill status check takes seconds, so it runs after the drawer closes: several
+      // actions can be fired back to back, each dispatching as soon as its check passes.
+      if (action.requires && !(await ensureSkill(action.requires))) return;
+      apiPost("agent-workspace", body);
     });
   });
 
