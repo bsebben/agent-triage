@@ -1285,6 +1285,8 @@ a.deploy-dot:hover {
 }
 
 .tickets-sweep-btn {
+  display: inline-flex;
+  align-items: center;
   margin-left: auto;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -1301,6 +1303,16 @@ a.deploy-dot:hover {
   border-color: var(--text-dim);
   color: var(--text);
 }
+
+.tickets-sweep-btn .sweep-spinner {
+  display: none;
+  width: 9px;
+  height: 9px;
+  border-width: 1.5px;
+  margin-right: 6px;
+}
+
+.tickets-sweep-btn.running .sweep-spinner { display: inline-block; }
 
 .tickets-sweep-btn:disabled {
   opacity: 0.6;

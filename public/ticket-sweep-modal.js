@@ -145,6 +145,7 @@ async function openTicketSweepModal() {
   const startPreview = async () => {
     const result = await post("preview");
     if (!result.ok) showToast(result.error || "Could not start the sweep");
+    trackTicketSweep();
     await refresh();
   };
 
@@ -163,6 +164,7 @@ async function openTicketSweepModal() {
       const moves = [...body.querySelectorAll(".sweep-move input:checked")].map((i) => ({ key: i.dataset.key, to: i.dataset.to }));
       const result = await post("apply", { moves });
       if (!result.ok) showToast(result.error || "Could not apply the moves");
+      trackTicketSweep();
       await refresh();
     }
   });

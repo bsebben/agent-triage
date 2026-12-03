@@ -89,8 +89,35 @@ async function startTicketSweep(btn) {
   }
 }
 
+let ticketSweepRunning = false;
+let ticketSweepTrackTimer = null;
+
+function setTicketSweepRunning(running) {
+  ticketSweepRunning = running;
+  if (typeof document === "undefined") return;
+  for (const btn of document.querySelectorAll(".tickets-sweep-btn")) {
+    btn.classList.toggle("running", running);
+    btn.setAttribute("aria-busy", String(running));
+  }
+}
+
+// Runs independently of the popup so the button keeps spinning after the popup is closed.
+async function trackTicketSweep() {
+  clearTimeout(ticketSweepTrackTimer);
+  let running = false;
+  try {
+    const { job } = await (await fetch("/api/ticket-sweep")).json();
+    running = job?.phase === "previewing" || job?.phase === "applying";
+  } catch { /* leave the button idle */ }
+  setTicketSweepRunning(running);
+  if (running) ticketSweepTrackTimer = setTimeout(trackTicketSweep, 2000);
+}
+
+if (typeof fetch === "function") trackTicketSweep();
+
 function renderTicketSweepButton() {
-  return `<button class="tickets-sweep-btn" onclick="startTicketSweep(this)" title="Compare your tickets with your PRs and move the ones that are out of step">Sweep tickets</button>`;
+  const running = ticketSweepRunning;
+  return `<button class="tickets-sweep-btn${running ? " running" : ""}" aria-busy="${running}" onclick="startTicketSweep(this)" title="Compare your tickets with your PRs and move the ones that are out of step"><span class="sweep-spinner" aria-hidden="true"></span>Sweep tickets</button>`;
 }
 
 function renderTickets() {
