@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { SKILLS, status, install, manualCommands, updateCommands } from "../src/skills.js";
+import { SKILLS, describe as describeSkill, status, install, manualCommands, updateCommands } from "../src/skills.js";
 
 const PLUGIN_SKILLS = join(fileURLToPath(new URL(".", import.meta.url)), "..", "plugins/agent-triage/skills");
 
@@ -87,6 +87,26 @@ describe("skills status", () => {
     const exec = fakeExec(() => listing([{ id: "agent-triage@agent-triage", enabled: true, installPath }]));
     assert.equal(await status("pr-explain", { execFileFn: exec }), "outdated");
     assert.equal(await status("pr-steward", { execFileFn: exec }), "installed");
+  });
+
+  it("lists the registered skills the cached plugin lacks as what an update adds", async () => {
+    const installPath = cachedPlugin(["pr-steward", "pr-explain"]);
+    const exec = fakeExec(() => listing([{ id: "agent-triage@agent-triage", enabled: true, installPath }]));
+    const { state, adds } = await describeSkill("ticket-sweep", { execFileFn: exec });
+    assert.equal(state, "outdated");
+    assert.deepEqual(adds.map((a) => a.id), SKILLS.map((s) => s.id).filter((id) => id !== "pr-steward" && id !== "pr-explain"));
+    assert.ok(adds.every((a) => a.name && a.description));
+  });
+
+  it("lists every registered skill as what a fresh install adds", async () => {
+    const { state, adds } = await describeSkill("pr-steward", { execFileFn: fakeExec(() => "[]") });
+    assert.equal(state, "missing");
+    assert.deepEqual(adds.map((a) => a.id), SKILLS.map((s) => s.id));
+  });
+
+  it("adds nothing when the skill is installed", async () => {
+    const exec = fakeExec(() => listing([{ id: "agent-triage@agent-triage", enabled: true }]));
+    assert.deepEqual((await describeSkill("pr-steward", { execFileFn: exec })).adds, []);
   });
 
   it("is missing when the plugin is disabled", async () => {
