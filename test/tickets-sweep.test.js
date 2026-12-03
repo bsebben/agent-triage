@@ -6,7 +6,7 @@ import { createContext, runInContext } from "node:vm";
 // tickets.client.js is a browser script, not a module, so it is evaluated in a vm sandbox.
 let skillReady;
 let skillChecks;
-let posts;
+let opened;
 
 const sandbox = {
   state: { tabStatus: { tickets: { available: true, pillStatuses: [] } }, tickets: [] },
@@ -20,7 +20,9 @@ const sandbox = {
     skillChecks.push(id);
     return skillReady;
   },
-  apiPost: (endpoint, body) => posts.push([endpoint, body]),
+  openTicketSweepModal: async () => {
+    opened += 1;
+  },
 };
 createContext(sandbox);
 for (const file of ["../public/workspace-links.js", "../src/tabs/tickets.client.js"]) {
@@ -33,7 +35,7 @@ const button = () => ({ disabled: false });
 beforeEach(() => {
   skillReady = true;
   skillChecks = [];
-  posts = [];
+  opened = 0;
   sandbox.queue.innerHTML = "";
   sandbox.state.tickets = [{ key: "P-1", summary: "parent", url: "https://x/P-1", tickets: [ticket("P-2", "In Progress")] }];
 });
@@ -44,20 +46,16 @@ describe("ticket sweep button", () => {
     assert.match(sandbox.queue.innerHTML, /class="tickets-sweep-btn"/);
   });
 
-  it("starts the skill in a new session once it is installed", async () => {
+  it("opens the sweep popup once the skill is installed", async () => {
     await sandbox.startTicketSweep(button());
     assert.deepEqual(skillChecks, ["ticket-sweep"]);
-    // The body is built inside the sandbox, so its prototype differs from the host's.
-    assert.equal(
-      JSON.stringify(posts),
-      JSON.stringify([["agent-workspace", { prompt: "/agent-triage:ticket-sweep", name: "Ticket sweep" }]]),
-    );
+    assert.equal(opened, 1);
   });
 
-  it("does not start a session when the skill isn't installed", async () => {
+  it("does not open the popup when the skill isn't installed", async () => {
     skillReady = false;
     await sandbox.startTicketSweep(button());
-    assert.deepEqual(posts, []);
+    assert.equal(opened, 0);
   });
 
   it("ignores a click while the skill check is still running", async () => {
@@ -65,7 +63,7 @@ describe("ticket sweep button", () => {
     btn.disabled = true;
     await sandbox.startTicketSweep(btn);
     assert.deepEqual(skillChecks, []);
-    assert.deepEqual(posts, []);
+    assert.equal(opened, 0);
   });
 
   it("re-enables the button after the check", async () => {
