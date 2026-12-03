@@ -111,7 +111,7 @@ On any PR, **Discuss It** starts the `pr-discuss` skill: a quick status (state, 
 
 On any PR, **Explain it** starts the `pr-explain` skill: a short briefing to start a review from, covering what the PR does, why, how, its impact, whether the description matches the diff, and the evidence it works.
 
-These skills ship in the `agent-triage` plugin of this repo's own marketplace (`.claude-plugin/marketplace.json`, plugins under `plugins/`), along with `triage-tasks`, which manages the Tasks tab's list from any Claude Code session (`/agent-triage:triage-tasks`). The first time you click Autopilot, Discuss It or Explain it without the plugin installed, a dialog offers to install it by running:
+These skills ship in the `agent-triage` plugin of this repo's own marketplace (`.claude-plugin/marketplace.json`, plugins under `plugins/`), along with `triage-tasks`, which manages the Tasks tab's list from any Claude Code session (`/agent-triage:triage-tasks`), and `ticket-sweep` (`/agent-triage:ticket-sweep`), which compares your open Jira tickets with your GitHub PRs, lists the ones whose status is out of step (for example In Progress with a non-draft PR open, or a merged PR on a ticket that hasn't moved), and moves the ones you approve. It needs a Jira integration available in the session and never changes a PR. The Tickets tab has a **Sweep tickets** button that runs it in the background and shows the proposed moves in a popup; **Apply** then performs the ones you keep (see `CONFIG.md` for the project, merged-status and label settings). The first time you click Autopilot, Discuss It or Explain it without the plugin installed, a dialog offers to install it by running:
 
 ```bash
 claude plugin marketplace add bsebben/agent-triage

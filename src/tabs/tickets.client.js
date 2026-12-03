@@ -75,6 +75,59 @@ function renderTicketPill(pill) {
     </button>`;
 }
 
+const TICKET_SWEEP_SKILL = "ticket-sweep";
+
+async function startTicketSweep(btn) {
+  if (btn.disabled) return;
+  btn.disabled = true;
+  try {
+    const ready = await ensureSkill(TICKET_SWEEP_SKILL);
+    if (!ready) return;
+    await openTicketSweepModal();
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+let ticketSweepRunning = false;
+let ticketSweepTrackTimer = null;
+let ticketSweepWasRunning = false;
+
+function setTicketSweepRunning(running) {
+  ticketSweepRunning = running;
+  if (typeof document === "undefined") return;
+  for (const btn of document.querySelectorAll(".tickets-sweep-btn")) {
+    btn.classList.toggle("running", running);
+    btn.setAttribute("aria-busy", String(running));
+  }
+}
+
+// Runs independently of the popup so the button keeps spinning after the popup is closed, and
+// reopens the popup with the result when a run that this page watched finishes.
+async function trackTicketSweep() {
+  clearTimeout(ticketSweepTrackTimer);
+  let job = null;
+  try {
+    ({ job } = await (await fetch("/api/ticket-sweep")).json());
+  } catch { /* leave the button idle */ }
+  const running = job?.phase === "previewing" || job?.phase === "applying";
+  setTicketSweepRunning(running);
+  if (running) {
+    ticketSweepWasRunning = true;
+    ticketSweepTrackTimer = setTimeout(trackTicketSweep, 2000);
+  } else if (ticketSweepWasRunning) {
+    ticketSweepWasRunning = false;
+    if (job) openTicketSweepModal({ showExisting: true });
+  }
+}
+
+if (typeof fetch === "function") trackTicketSweep();
+
+function renderTicketSweepButton() {
+  const running = ticketSweepRunning;
+  return `<button class="tickets-sweep-btn${running ? " running" : ""}" aria-busy="${running}" onclick="startTicketSweep(this)" title="Compare your tickets with your PRs and move the ones that are out of step"><span class="sweep-spinner" aria-hidden="true"></span>Sweep tickets</button>`;
+}
+
 function renderTickets() {
   const ticketStatus = state.tabStatus?.tickets || appConfig.tickets || {};
   if (!ticketStatus.available) {
@@ -103,6 +156,7 @@ function renderTickets() {
   const filterBar = `<div class="tickets-filter-bar">
     ${pills.map(renderTicketPill).join("")}
     ${statuses.length > 1 ? renderTicketStatusFilter(statuses) : ""}
+    ${renderTicketSweepButton()}
   </div>`;
   if (totalVisible === 0) {
     queue.innerHTML = workspaceLimitBanner() + filterBar + `<div class="empty-state">No active tickets</div>`;

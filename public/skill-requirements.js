@@ -23,9 +23,17 @@ function renderSkillManualCommands(skill) {
     <pre class="skill-commands">${skill.manualCommands.map(escapeHtml).join("\n")}</pre>`;
 }
 
+function renderSkillAdds(adds) {
+  return `<ul class="skill-adds">${adds
+    .map((a) => `<li><strong>${escapeHtml(a.name)}</strong>: ${escapeHtml(a.description)}</li>`)
+    .join("")}</ul>`;
+}
+
 function openSkillDialog(skill) {
   const outdated = skill.state === "outdated";
   const verb = outdated ? "Update" : "Install";
+  const pluginName = skill.pluginName || "Agent Triage";
+  const adds = skill.adds?.length ? skill.adds : [{ name: skill.name, description: skill.description }];
   const panel = document.createElement("div");
   panel.className = "modal-panel";
   const body = (inner) => {
@@ -33,7 +41,7 @@ function openSkillDialog(skill) {
   };
   panel.innerHTML = `
     <div class="modal-header">
-      <span class="modal-title">${verb} ${escapeHtml(skill.name)}?</span>
+      <span class="modal-title">${verb} the ${escapeHtml(pluginName)} plugin?</span>
       <button class="modal-close" type="button" aria-label="Close">&times;</button>
     </div>
     <div class="modal-body"></div>
@@ -45,12 +53,13 @@ function openSkillDialog(skill) {
 
   const showPrompt = () => {
     body(`
-      <p>${escapeHtml(skill.description)}</p>
       <p>${
         outdated
-          ? `This action needs the <strong>${escapeHtml(skill.name)}</strong> Claude Code skill, which your installed plugin predates. Updating runs these commands to pull the latest plugin:`
-          : `This action needs the <strong>${escapeHtml(skill.name)}</strong> Claude Code skill. Installing runs these commands and adds a plugin to your Claude Code setup:`
+          ? `This action needs the <strong>${escapeHtml(skill.name)}</strong> skill, which your installed ${escapeHtml(pluginName)} plugin predates. Updating adds:`
+          : `This action needs the <strong>${escapeHtml(skill.name)}</strong> skill. Installing the ${escapeHtml(pluginName)} plugin adds these Claude Code skills:`
       }</p>
+      ${renderSkillAdds(adds)}
+      <p>${outdated ? "Updating" : "Installing"} runs these commands:</p>
       <pre class="skill-commands">${skill.manualCommands.map(escapeHtml).join("\n")}</pre>
       <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
         <button class="btn" type="button" data-action="cancel">Cancel</button>
@@ -71,7 +80,7 @@ function openSkillDialog(skill) {
     }
     if (result.installed) {
       body(`
-        <p>${escapeHtml(skill.name)} is installed. Click the action again to start it.</p>
+        <p>The ${escapeHtml(pluginName)} plugin is ${outdated ? "updated" : "installed"}. Click the action again to start it.</p>
         <div style="display:flex;justify-content:flex-end;margin-top:12px">
           <button class="btn primary" type="button" data-action="done">Done</button>
         </div>`);

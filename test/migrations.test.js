@@ -67,7 +67,8 @@ describe("runMigrations", () => {
 describe("migration 3: tabs.tickets.pillStatuses", () => {
   it("adds the default list to a config that lacks it", () => {
     const result = runMigrations({ tabs: { tickets: { excludeProjects: "BBO" } } }, 2);
-    assert.deepEqual(result.tabs.tickets, { pillStatuses: "Backlog, Acceptance", excludeProjects: "BBO" });
+    assert.equal(result.tabs.tickets.pillStatuses, "Backlog, Acceptance");
+    assert.equal(result.tabs.tickets.excludeProjects, "BBO");
   });
 
   it("creates the tickets block when the config has none", () => {
@@ -77,5 +78,21 @@ describe("migration 3: tabs.tickets.pillStatuses", () => {
   it("keeps a user-set value, including null", () => {
     assert.equal(runMigrations({ tabs: { tickets: { pillStatuses: "Icebox" } } }, 2).tabs.tickets.pillStatuses, "Icebox");
     assert.equal(runMigrations({ tabs: { tickets: { pillStatuses: null } } }, 2).tabs.tickets.pillStatuses, null);
+  });
+});
+
+describe("migration 4: tabs.tickets sweep fields", () => {
+  it("adds the sweep defaults and leaves other ticket fields alone", () => {
+    const result = runMigrations({ tabs: { tickets: { excludeProjects: "BBO" } } }, 3);
+    assert.equal(result.tabs.tickets.sweepProject, null);
+    assert.equal(result.tabs.tickets.sweepMergedStatus, "Done");
+    assert.equal(result.tabs.tickets.sweepLabel, null);
+    assert.equal(result.tabs.tickets.excludeProjects, "BBO");
+  });
+
+  it("keeps user-set values", () => {
+    const result = runMigrations({ tabs: { tickets: { sweepMergedStatus: "Acceptance", sweepProject: "ABC" } } }, 3);
+    assert.equal(result.tabs.tickets.sweepMergedStatus, "Acceptance");
+    assert.equal(result.tabs.tickets.sweepProject, "ABC");
   });
 });

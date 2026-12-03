@@ -1284,6 +1284,41 @@ a.deploy-dot:hover {
   flex-wrap: wrap;
 }
 
+.tickets-sweep-btn {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  border-radius: 12px;
+  padding: 2px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.tickets-sweep-btn:hover:not(:disabled) {
+  border-color: var(--text-dim);
+  color: var(--text);
+}
+
+.tickets-sweep-btn .sweep-spinner {
+  display: none;
+  width: 9px;
+  height: 9px;
+  border-width: 1.5px;
+  margin-right: 6px;
+}
+
+.tickets-sweep-btn.running .sweep-spinner { display: inline-block; }
+
+.tickets-sweep-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .tickets-filter-btn {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -2356,6 +2391,49 @@ body.shift-held .drawer-action-btn .btn-label-dangerous { display: inline; }
 
 .task-delete-btn:hover {
   color: var(--clr-error);
+}
+
+.sweep-panel .modal-body { overflow-y: auto; }
+.sweep-status { margin: 0 0 10px; font-size: 12px; color: var(--text-dim); }
+.sweep-progress { display: flex; align-items: flex-start; gap: 10px; }
+.sweep-progress .sweep-status { margin: 0; }
+.sweep-spinner {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--border);
+  border-top-color: var(--clr-running);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+.sweep-error { margin: 0 0 10px; font-size: 12px; color: var(--red, #e5534b); }
+.sweep-moves { display: flex; flex-direction: column; gap: 6px; }
+.sweep-move {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.sweep-move-main { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.sweep-move-status { margin-left: auto; color: var(--text-dim); white-space: nowrap; }
+.sweep-heading { margin: 14px 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-dim); }
+.sweep-notes { margin: 0; padding-left: 18px; font-size: 12px; }
+.sweep-notes li { margin-bottom: 3px; }
+.sweep-fail { color: var(--red, #e5534b); }
+.sweep-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+
+.skill-adds {
+  margin: 8px 0;
+  padding-left: 18px;
+  font-size: 12px;
+}
+
+.skill-adds li {
+  margin-bottom: 4px;
 }
 
 .skill-commands {

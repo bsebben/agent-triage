@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.74.0] - 2026-12-03
+
+### Added
+
+- **Sweep tickets** button on the Tickets tab. It runs the `ticket-sweep` skill in the background and opens a popup listing the proposed status moves; nothing changes in Jira until you click **Apply**, which runs the moves you kept ticked in the background and shows what changed. The button and the popup show a spinner while a sweep runs, the popup reopens by itself if you closed it when the run finishes, and a sweep can't be started twice at once. If the skill isn't installed yet, the usual install dialog appears first.
+- `ticket-sweep` skill in the agent-triage plugin: compares your open Jira tickets with your PRs, proposes status moves (In Progress to In Review for non-draft PRs, merged PRs to the post-merge status), flags stories with unfinished subtasks, and applies the moves and an optional bulk label once you approve. `--mode preview` and `--mode apply` run it non-interactively and return JSON.
+- `tabs.tickets.sweepProject`, `sweepMergedStatus` (default `"Done"`) and `sweepLabel` config fields for the sweep, with a config migration (configVersion 4).
+
+### Changed
+
+- The skill install and update dialog is titled after the Agent Triage plugin ("Update the Agent Triage plugin?") instead of the one skill that triggered it, and lists every skill the install or update adds.
+
 ## [1.73.0] - 2026-12-02
 
 ### Added

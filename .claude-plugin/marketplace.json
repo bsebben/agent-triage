@@ -6,7 +6,7 @@
     {
       "name": "agent-triage",
       "source": "./plugins/agent-triage",
-      "description": "Skills that Agent Triage dashboard actions run. Includes pr-discuss, which gives a quick status on a PR and talks it through with you; pr-steward, which watches one of your open PRs and handles CI failures, review findings and merge conflicts without ever merging or marking it ready; pr-explain, which briefs you on a PR before you review it; and triage-tasks, which manages the dashboard's task list."
+      "description": "Skills that Agent Triage dashboard actions run. Includes pr-discuss, which gives a quick status on a PR and talks it through with you; pr-steward, which watches one of your open PRs and handles CI failures, review findings and merge conflicts without ever merging or marking it ready; pr-explain, which briefs you on a PR before you review it; ticket-sweep, which compares your Jira tickets with your PRs and moves the ones that are out of step; and triage-tasks, which manages the dashboard's task list."
     }
   ]
 }

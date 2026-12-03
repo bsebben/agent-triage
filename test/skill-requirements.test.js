@@ -50,3 +50,53 @@ describe("ensureSkill", () => {
     assert.deepEqual(dialogs, []);
   });
 });
+
+function renderDialog(skill) {
+  const elements = {};
+  const panel = {
+    innerHTML: "",
+    querySelector: (selector) => (elements[selector] ||= { innerHTML: "", addEventListener() {} }),
+    remove() {},
+  };
+  const sandbox = createContext({
+    fetch: async () => ({ ok: true, json: async () => [] }),
+    document: { createElement: () => panel },
+    escapeHtml: (s) => String(s),
+    openOverlay: () => () => {},
+  });
+  runInContext(src, sandbox);
+  sandbox.openSkillDialog(skill);
+  return { title: panel.innerHTML, body: elements[".modal-body"].innerHTML };
+}
+
+describe("openSkillDialog", () => {
+  const adds = [
+    { id: "ticket-sweep", name: "Ticket sweep", description: "Moves tickets." },
+    { id: "pr-discuss", name: "PR discuss", description: "Talks a PR through." },
+  ];
+
+  it("titles an update after the plugin and lists every skill it adds", () => {
+    const { title, body } = renderDialog({
+      id: "ticket-sweep", name: "Ticket sweep", state: "outdated", pluginName: "Agent Triage", adds, manualCommands: ["claude plugin update x"],
+    });
+    assert.match(title, /Update the Agent Triage plugin\?/);
+    assert.doesNotMatch(title, /Ticket sweep/);
+    assert.match(body, /<li><strong>Ticket sweep<\/strong>: Moves tickets\.<\/li>/);
+    assert.match(body, /<li><strong>PR discuss<\/strong>: Talks a PR through\.<\/li>/);
+    assert.match(body, /claude plugin update x/);
+  });
+
+  it("titles an install after the plugin too", () => {
+    const { title } = renderDialog({
+      id: "ticket-sweep", name: "Ticket sweep", state: "missing", pluginName: "Agent Triage", adds, manualCommands: [],
+    });
+    assert.match(title, /Install the Agent Triage plugin\?/);
+  });
+
+  it("falls back to the requested skill when the server sends no list", () => {
+    const { body } = renderDialog({
+      id: "ticket-sweep", name: "Ticket sweep", description: "Moves tickets.", state: "outdated", manualCommands: [],
+    });
+    assert.match(body, /<li><strong>Ticket sweep<\/strong>: Moves tickets\.<\/li>/);
+  });
+});
