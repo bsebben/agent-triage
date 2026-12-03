@@ -20,6 +20,8 @@ const sandbox = {
     skillChecks.push(id);
     return skillReady;
   },
+  setTimeout: () => 0,
+  clearTimeout: () => {},
   openTicketSweepModal: async () => {
     opened += 1;
   },
@@ -42,6 +44,36 @@ beforeEach(() => {
 
 describe("ticket sweep button", () => {
   it("renders in the filter bar when there are tickets", () => {
+    sandbox.renderTickets();
+    assert.match(sandbox.queue.innerHTML, /class="tickets-sweep-btn"/);
+  });
+
+  it("spins while a sweep is running, even with the popup closed, and stops when it finishes", async () => {
+    const serveJob = (job) => {
+      sandbox.fetch = async () => ({ json: async () => ({ job }) });
+    };
+    serveJob({ phase: "previewing" });
+    await sandbox.trackTicketSweep();
+    sandbox.renderTickets();
+    assert.match(sandbox.queue.innerHTML, /class="tickets-sweep-btn running"/);
+
+    serveJob({ phase: "applying", moves: [] });
+    await sandbox.trackTicketSweep();
+    sandbox.renderTickets();
+    assert.match(sandbox.queue.innerHTML, /class="tickets-sweep-btn running"/);
+
+    serveJob({ phase: "preview", preview: {} });
+    await sandbox.trackTicketSweep();
+    sandbox.renderTickets();
+    assert.match(sandbox.queue.innerHTML, /class="tickets-sweep-btn"/);
+    assert.match(sandbox.queue.innerHTML, /class="sweep-spinner"/);
+  });
+
+  it("treats an unreachable server as idle", async () => {
+    sandbox.fetch = async () => {
+      throw new Error("offline");
+    };
+    await sandbox.trackTicketSweep();
     sandbox.renderTickets();
     assert.match(sandbox.queue.innerHTML, /class="tickets-sweep-btn"/);
   });
