@@ -19,8 +19,16 @@ const preview = (over = {}) => ({
 });
 
 describe("renderTicketSweepJob", () => {
-  it("shows progress while previewing", () => {
-    assert.match(sandbox.renderTicketSweepJob({ phase: "previewing" }), /Checking your tickets/);
+  it("shows a spinner and progress text while previewing", () => {
+    const html = sandbox.renderTicketSweepJob({ phase: "previewing" });
+    assert.match(html, /Checking your tickets/);
+    assert.match(html, /class="sweep-spinner"/);
+  });
+
+  it("shows a spinner while applying but not once finished", () => {
+    assert.match(sandbox.renderTicketSweepJob({ phase: "applying", moves: [{}] }), /class="sweep-spinner"/);
+    assert.ok(!sandbox.renderTicketSweepJob({ phase: "applied", results: [] }).includes("sweep-spinner"));
+    assert.ok(!sandbox.renderTicketSweepJob({ phase: "preview", preview: preview() }).includes("sweep-spinner"));
   });
 
   it("lists each proposed move with a checked box and an apply count", () => {
