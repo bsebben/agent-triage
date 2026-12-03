@@ -94,8 +94,7 @@ export async function status(id, opts) {
 
 const brief = ({ id, name, description }) => ({ id, name, description });
 
-// `adds` is what installing or updating brings in: every registered skill of the plugin that
-// the cached copy lacks, or all of them when the plugin isn't installed.
+// `adds`: the plugin's skills the cached copy lacks, or all of them when it isn't installed.
 export async function describe(id, { execFileFn } = {}) {
   const skill = findSkill(id);
   const siblings = SKILLS.filter((s) => s.plugin === skill.plugin && s.marketplace === skill.marketplace);
