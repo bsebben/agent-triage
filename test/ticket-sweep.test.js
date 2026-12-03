@@ -141,9 +141,29 @@ describe("sweep job", () => {
     await settle();
   });
 
-  it("rejects an apply with no valid moves", () => {
-    const job = createSweepJob({ run: async () => envelope(fenced({})) });
+  it("rejects an apply with no valid moves", async () => {
+    const job = createSweepJob({ run: async () => envelope(fenced({ moves: [] })) });
+    job.start({});
+    await settle();
     assert.equal(job.apply([{ key: "bad" }], {}).ok, false);
+  });
+
+  it("rejects an apply when there is no preview, or after one already ran", async () => {
+    let runs = 0;
+    const job = createSweepJob({
+      run: async () => {
+        runs += 1;
+        return envelope(fenced({ moves: [{ key: "ABC-1", to: "Done" }], results: [] }));
+      },
+    });
+    assert.equal(job.apply([{ key: "ABC-1", to: "Done" }], {}).ok, false);
+    job.start({});
+    await settle();
+    assert.equal(job.apply([{ key: "ABC-1", to: "Done" }], {}).ok, true);
+    await settle();
+    assert.equal(job.get().phase, "applied");
+    assert.equal(job.apply([{ key: "ABC-1", to: "Done" }], {}).ok, false);
+    assert.equal(runs, 2);
   });
 
   it("reports a failed run as an error", async () => {
