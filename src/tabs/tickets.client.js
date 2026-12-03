@@ -75,6 +75,28 @@ function renderTicketPill(pill) {
     </button>`;
 }
 
+const TICKET_SWEEP_SKILL = "ticket-sweep";
+
+// No arguments: the skill asks for the project and post-merge status, which vary by team.
+async function startTicketSweep(btn) {
+  if (btn.disabled) return;
+  btn.disabled = true;
+  try {
+    const ready = await ensureSkill(TICKET_SWEEP_SKILL);
+    if (!ready) return;
+    apiPost("agent-workspace", {
+      prompt: "/agent-triage:ticket-sweep",
+      name: "Ticket sweep",
+    });
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function renderTicketSweepButton() {
+  return `<button class="tickets-sweep-btn" onclick="startTicketSweep(this)" title="Compare your tickets with your PRs and move the ones that are out of step">Sweep tickets</button>`;
+}
+
 function renderTickets() {
   const ticketStatus = state.tabStatus?.tickets || appConfig.tickets || {};
   if (!ticketStatus.available) {
@@ -103,6 +125,7 @@ function renderTickets() {
   const filterBar = `<div class="tickets-filter-bar">
     ${pills.map(renderTicketPill).join("")}
     ${statuses.length > 1 ? renderTicketStatusFilter(statuses) : ""}
+    ${renderTicketSweepButton()}
   </div>`;
   if (totalVisible === 0) {
     queue.innerHTML = workspaceLimitBanner() + filterBar + `<div class="empty-state">No active tickets</div>`;

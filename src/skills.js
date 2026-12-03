@@ -45,6 +45,15 @@ export const SKILLS = [
     marketplace: MARKETPLACE,
     invoke: "/agent-triage:pr-discuss",
   },
+  {
+    id: "ticket-sweep",
+    name: "Ticket sweep",
+    description:
+      "Compares your open Jira tickets with your GitHub PRs, lists the ones whose status is out of step, and moves the ones you approve. It never changes a PR.",
+    plugin: "agent-triage",
+    marketplace: MARKETPLACE,
+    invoke: "/agent-triage:ticket-sweep",
+  },
 ];
 
 function findSkill(id) {
