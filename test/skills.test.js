@@ -46,6 +46,13 @@ describe("skills registry", () => {
     assert.equal(s.invoke, "/agent-triage:pr-discuss");
   });
 
+  it("registers ticket-sweep from the agent-triage marketplace", () => {
+    const s = SKILLS.find((x) => x.id === "ticket-sweep");
+    assert.equal(s.plugin, "agent-triage");
+    assert.equal(s.marketplace, "agent-triage");
+    assert.equal(s.invoke, "/agent-triage:ticket-sweep");
+  });
+
   it("registers only skills the plugin ships", () => {
     for (const s of SKILLS) {
       assert.ok(existsSync(join(PLUGIN_SKILLS, s.id, "SKILL.md")), `${s.id}: missing SKILL.md`);
