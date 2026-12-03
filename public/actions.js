@@ -4,34 +4,17 @@ const prActions = [
   {
     id: "discuss",
     label: "Discuss It",
-    prompt: (pr) =>
-      `I want to discuss this PR — I have questions or want to talk it through, ` +
-      `not necessarily take action yet: ${pr.url}\n\n` +
-      `Load context first: read it with \`gh pr view ${pr.number}\` and the diff with ` +
-      `\`gh pr diff ${pr.number}\`. The branch is \`${pr.branch}\` — you can inspect its ` +
-      `code without checking it out (\`gh\`, \`git show origin/${pr.branch}:<file>\`), ` +
-      `and only check it out if we decide the discussion calls for it (I may have other ` +
-      `work on the current branch). Then ask what I'd like to discuss. ` +
-      `Don't make changes or run review/fix skills unless I ask.`,
+    requires: "pr-discuss",
+    description:
+      "Gives a quick status (state, CI, reviews, recent activity, your role), then talks the PR " +
+      "through with you. Doesn't change anything or run review or fix skills unless you ask.",
+    prompt: (pr) => `/agent-triage:pr-discuss ${pr.url}`,
   },
   {
     id: "explain",
     label: "Explain it",
     requires: "pr-explain",
     prompt: (pr) => `/agent-triage:pr-explain ${pr.url}`,
-  },
-  {
-    id: "status",
-    label: "Status update",
-    prompt: (pr) =>
-      `Give me a quick status update on this PR: ${pr.url}\n\n` +
-      `Don't review or analyze the code — just summarize the current state ` +
-      `(open/draft/merged, CI, review status, recent activity, my role on it).\n\n` +
-      `Then ask what I'd like to do next. Suggest options based on my role: ` +
-      `if I'm the author, I might want to update the description, push fixes, ` +
-      `address review comments, or mark ready for review; if I'm a reviewer, ` +
-      `I might want to leave comments or run a review tool if I have one ` +
-      `installed. Don't pick for me — list a few likely actions and wait.`,
   },
   {
     id: "review",

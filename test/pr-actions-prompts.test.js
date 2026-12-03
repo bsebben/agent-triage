@@ -61,10 +61,31 @@ describe("explain PR action", () => {
   });
 });
 
+describe("discuss PR action", () => {
+  const discuss = prActions.find((a) => a.id === "discuss");
+
+  it("starts the namespaced pr-discuss skill on the PR url", () => {
+    assert.equal(discuss.prompt(pr), "/agent-triage:pr-discuss https://example.com/o/r/pull/7");
+  });
+
+  it("requires the pr-discuss skill", () => {
+    assert.equal(discuss.requires, "pr-discuss");
+  });
+
+  it("absorbs the separate status update action", () => {
+    assert.ok(!prActions.some((a) => a.id === "status"));
+  });
+
+  it("describes the status-then-discuss behavior for the button's hover text", () => {
+    assert.match(discuss.description, /status/i);
+    assert.match(discuss.description, /talks the PR through/i);
+  });
+});
+
 describe("skill requirements", () => {
-  it("only autopilot and explain require a skill", () => {
+  it("only autopilot, discuss and explain require a skill", () => {
     const requiring = prActions.filter((a) => a.requires).map((a) => a.id);
-    assert.deepEqual([...requiring].sort(), ["autopilot", "explain"]);
+    assert.deepEqual([...requiring].sort(), ["autopilot", "discuss", "explain"]);
   });
 });
 

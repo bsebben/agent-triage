@@ -36,6 +36,15 @@ export const SKILLS = [
     marketplace: MARKETPLACE,
     invoke: "/agent-triage:pr-explain",
   },
+  {
+    id: "pr-discuss",
+    name: "PR discuss",
+    description:
+      "Gives a quick status on a PR (state, CI, reviews, recent activity, your role), then talks it through with you without changing anything.",
+    plugin: "agent-triage",
+    marketplace: MARKETPLACE,
+    invoke: "/agent-triage:pr-discuss",
+  },
 ];
 
 function findSkill(id) {

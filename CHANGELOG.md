@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.73.0] - 2026-12-02
+
+### Added
+
+- **pr-discuss** skill in the `agent-triage` plugin gives a quick status on a PR and then talks it through, and can also be run from any Claude Code session as `/agent-triage:pr-discuss <PR>`.
+
+### Changed
+
+- The **Discuss It** PR action now starts the pr-discuss skill and, like Autopilot and Explain it, offers to install the plugin when it's missing.
+
+### Removed
+
+- The **Status update** PR action. Discuss It opens with the same status summary.
+
 ## [1.72.0] - 2026-12-02
 
 ### Added
