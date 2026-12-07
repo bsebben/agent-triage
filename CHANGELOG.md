@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.75.0] - 2026-12-07
+
+### Changed
+
+- Draft PRs in the Pulls tab are dimmed so ready PRs stand out; they brighten when you hover over them.
+
 ## [1.74.1] - 2026-12-03
 
 ### Fixed

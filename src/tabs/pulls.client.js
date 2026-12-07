@@ -473,7 +473,8 @@ function renderPullRow(pr, showAuthor, repo, subTab, slaDays) {
     ${reviewsCell(pr, subTab)}`;
   const level = slaLevel(pr, slaDays);
   const rowClass = (level ? ` pull-row-sla-${level}` : "")
-    + (subTab === "mine" && prIsReady(pr) ? " pull-row-mergeable" : "");
+    + (subTab === "mine" && prIsReady(pr) ? " pull-row-mergeable" : "")
+    + (pr.isDraft ? " pull-row-draft" : "");
   const rowTitle = level ? ` title="${escapeHtml(slaTooltip(pr, slaDays))}"` : "";
   return `<tr class="pull-row${rowClass}"${rowTitle} onclick="openExternal('${escapeHtml(pr.url)}')">
     ${leadingCell}
