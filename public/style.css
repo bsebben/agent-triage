@@ -982,6 +982,8 @@ body.shift-held .row-workspace-link.closable .pill-label-dangerous { display: in
 .pulls-table .pull-row:hover > td { background: color-mix(in srgb, var(--text-dim) 16%, transparent); }
 .pulls-table .pull-row-mergeable > td { background: color-mix(in srgb, var(--clr-completion) 24%, transparent); }
 .pulls-table .pull-row-mergeable:hover > td { background: color-mix(in srgb, var(--clr-completion) 32%, transparent); }
+.pulls-table .pull-row-draft > td { opacity: 0.55; transition: opacity 0.12s; }
+.pulls-table .pull-row-draft:hover > td { opacity: 0.9; }
 
 /* box-shadow on <tr> doesn't paint in Chromium's table layout — apply it to
    the row's first cell instead, which renders it without shifting layout. */
