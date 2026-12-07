@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.75.1] - 2026-12-07
+
+### Fixed
+
+- A PR with more review threads than the Pulls tab fetches no longer shows a human reviewer icon with a muted 0+ when only bots started those threads; the 0+ marker now appears only on the group (people or bots) that started at least one of the fetched threads.
+
 ## [1.75.0] - 2026-12-07
 
 ### Changed

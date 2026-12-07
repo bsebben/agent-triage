@@ -412,9 +412,9 @@ function formatThreadCount(count, truncated) {
   return truncated ? `${count}+` : String(count);
 }
 
-// `unknownThreads`: only the first few threads were fetched and none of them were unresolved,
-// so an unresolved one may still be hiding past the cutoff. A muted 0+ says so instead of
-// showing nothing.
+// `unknownThreads`: only the first few threads were fetched, none of them were unresolved, and
+// this group started at least one of them, so an unresolved one may still be hiding past the
+// cutoff. A muted 0+ says so instead of showing nothing.
 function reviewerGroup(kind, group, truncated, unknownThreads = false) {
   const indicators = [];
   if (group.unresolvedThreads > 0) {
@@ -442,8 +442,10 @@ function reviewerGroup(kind, group, truncated, unknownThreads = false) {
 function reviewerGroupsHtml(reviewers) {
   if (!reviewers) return "";
   const t = reviewers.threadsTruncated;
-  const unknownThreads = t && reviewers.human.unresolvedThreads === 0 && reviewers.bot.unresolvedThreads === 0;
-  return reviewerGroup("human", reviewers.human, t, unknownThreads) + reviewerGroup("bot", reviewers.bot, t);
+  const noneUnresolved = t && reviewers.human.unresolvedThreads === 0 && reviewers.bot.unresolvedThreads === 0;
+  const unknownFor = (group) => noneUnresolved && (group.threadsSeen || 0) > 0;
+  return reviewerGroup("human", reviewers.human, t, unknownFor(reviewers.human))
+    + reviewerGroup("bot", reviewers.bot, t, unknownFor(reviewers.bot));
 }
 
 // Marks a Reviews row that no longer awaits you, so it stands apart from pending ones
