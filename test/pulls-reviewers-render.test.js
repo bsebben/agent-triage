@@ -23,7 +23,7 @@ for (const file of ["../public/pull-icons.js", "../src/tabs/pulls.client.js"]) {
 }
 const { reviewerGroupsHtml, reviewsCell, statusCell, mergeReviewGroups, switchPullsTab, togglePullsPendingOnly } = sandbox;
 
-const group = (extra = {}) => ({ approved: [], blocked: [], unresolvedThreads: 0, ...extra });
+const group = (extra = {}) => ({ approved: [], blocked: [], unresolvedThreads: 0, threadsSeen: 0, ...extra });
 const reviewers = (human = {}, bot = {}, threadsTruncated = false, blockingThreads = 0) => ({
   human: group(human), bot: group(bot), blockingThreads, threadsTruncated,
 });
@@ -40,14 +40,32 @@ describe("reviewerGroupsHtml", () => {
   });
 
   it("shows a muted 0+ on the human group when threads were cut off and none of the fetched ones are unresolved", () => {
-    const html = reviewerGroupsHtml(reviewers({}, {}, true));
+    const html = reviewerGroupsHtml(reviewers({ threadsSeen: 10 }, {}, true));
     assert.match(html, /pull-rev-human/);
     assert.match(html, /pull-rev-unknown/);
     assert.match(html, />0\+</);
   });
 
+  it("shows the 0+ marker only on the bot group when bots started every fetched thread", () => {
+    const html = reviewerGroupsHtml(reviewers({}, { threadsSeen: 10 }, true));
+    assert.doesNotMatch(html, /pull-rev-human/);
+    assert.match(html, /pull-rev-bot/);
+    assert.match(html, /pull-rev-unknown/);
+  });
+
+  it("shows the 0+ marker on both groups when both started fetched threads", () => {
+    const html = reviewerGroupsHtml(reviewers({ threadsSeen: 4 }, { threadsSeen: 6 }, true));
+    assert.match(html, /pull-rev-human/);
+    assert.match(html, /pull-rev-bot/);
+    assert.equal(html.match(/pull-rev-unknown/g).length, 2);
+  });
+
+  it("shows no 0+ marker when no group started any fetched thread", () => {
+    assert.equal(reviewerGroupsHtml(reviewers({}, {}, true)), "");
+  });
+
   it("does not add the 0+ marker when some unresolved threads were found", () => {
-    const html = reviewerGroupsHtml(reviewers({ unresolvedThreads: 2 }, {}, true));
+    const html = reviewerGroupsHtml(reviewers({ unresolvedThreads: 2, threadsSeen: 10 }, { threadsSeen: 3 }, true));
     assert.doesNotMatch(html, /pull-rev-unknown/);
     assert.match(html, />2\+</);
   });

@@ -873,7 +873,7 @@ describe("isBotActor", () => {
 });
 
 describe("summarizeReviewers", () => {
-  const empty = { approved: [], blocked: [], unresolvedThreads: 0 };
+  const empty = { approved: [], blocked: [], unresolvedThreads: 0, threadsSeen: 0 };
 
   it("returns empty groups for a PR with no reviews or threads", () => {
     assert.deepEqual(summarizeReviewers({ author: { login: "carol" } }, { viewerLogin: null }), {
@@ -959,6 +959,30 @@ describe("summarizeReviewers", () => {
   it("excludes threads started by the PR author", () => {
     const r = summarizeReviewers(prNode({ author: "carol", threads: [thread(false, actor("Carol")), thread(false, actor("alice"))] }), { viewerLogin: null });
     assert.equal(r.human.unresolvedThreads, 1);
+  });
+
+  it("counts threadsSeen per group, resolved and unresolved", () => {
+    const r = summarizeReviewers(prNode({ threads: [
+      thread(true, actor("example-bot", "Bot")),
+      thread(true, actor("example-bot", "Bot")),
+      thread(false, actor("example-bot", "Bot")),
+      thread(true, actor("alice")),
+    ] }), { viewerLogin: null });
+    assert.equal(r.bot.threadsSeen, 3);
+    assert.equal(r.bot.unresolvedThreads, 1);
+    assert.equal(r.human.threadsSeen, 1);
+    assert.equal(r.human.unresolvedThreads, 0);
+  });
+
+  it("leaves the viewer's, the PR author's and authorless threads out of threadsSeen", () => {
+    const r = summarizeReviewers(prNode({ author: "carol", threads: [
+      thread(true, actor("Alice")),
+      thread(true, actor("carol")),
+      thread(true, null),
+      thread(true, actor("example-bot", "Bot")),
+    ] }), { viewerLogin: "alice" });
+    assert.equal(r.human.threadsSeen, 0);
+    assert.equal(r.bot.threadsSeen, 1);
   });
 
   it("reports threadsTruncated from hasNextPage", () => {
