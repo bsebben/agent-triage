@@ -689,12 +689,14 @@ export function isBotActor(actor) {
 // Splits review activity into human and bot groups. `latestReviews` is already one
 // entry per reviewer. The viewer's own activity and threads started by the PR author
 // are excluded: neither is feedback the reader still has to act on. A thread belongs to
-// whoever wrote its first comment. `blockingThreads` counts the unresolved ones whose author
-// has not approved.
+// whoever wrote its first comment. `threadsSeen` counts a group's fetched threads, resolved
+// or not, so the client knows which group a truncated thread list could still hide
+// unresolved ones for. `blockingThreads` counts the unresolved ones whose author has not
+// approved.
 export function summarizeReviewers(node, { viewerLogin = null } = {}) {
   const groups = {
-    human: { approved: [], blocked: [], unresolvedThreads: 0 },
-    bot: { approved: [], blocked: [], unresolvedThreads: 0 },
+    human: { approved: [], blocked: [], unresolvedThreads: 0, threadsSeen: 0 },
+    bot: { approved: [], blocked: [], unresolvedThreads: 0, threadsSeen: 0 },
   };
   const viewer = viewerLogin?.toLowerCase() ?? null;
   const prAuthor = node.author?.login?.toLowerCase() ?? null;
@@ -713,11 +715,13 @@ export function summarizeReviewers(node, { viewerLogin = null } = {}) {
   }
 
   for (const t of node.reviewThreads?.nodes || []) {
-    if (t.isResolved) continue;
     const author = t.comments?.nodes?.[0]?.author;
     const login = author?.login?.toLowerCase();
     if (!login || login === viewer || login === prAuthor) continue;
-    groupFor(author).unresolvedThreads++;
+    const group = groupFor(author);
+    group.threadsSeen++;
+    if (t.isResolved) continue;
+    group.unresolvedThreads++;
     if (!approvers.has(login)) blockingThreads++;
   }
 
