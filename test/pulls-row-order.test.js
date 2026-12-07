@@ -35,4 +35,14 @@ describe("renderPullRow", () => {
     const html = renderPullRow(pr, false, "my-project", "mine", 3);
     assert.doesNotMatch(html, /pull-author/);
   });
+
+  it("marks draft PRs so they can be styled as subdued", () => {
+    const html = renderPullRow({ ...pr, isDraft: true }, false, "my-project", "mine", 3);
+    assert.match(html, /class="pull-row[^"]*\bpull-row-draft\b/);
+  });
+
+  it("does not mark ready PRs as draft", () => {
+    const html = renderPullRow({ ...pr, isDraft: false }, false, "my-project", "mine", 3);
+    assert.doesNotMatch(html, /pull-row-draft/);
+  });
 });
