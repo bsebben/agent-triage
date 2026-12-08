@@ -213,8 +213,31 @@ async function runCli(args, timeoutMs = 10000) {
 
 // --- Public API ---
 
+const RATE_LIMIT_RETRIES = 4;
+const RATE_LIMIT_BACKOFF_MS = 400;
+const inFlightTop = new Map();
+
+async function socketRpcWithBackoff(method, params) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await socketRpc(method, params);
+    } catch (err) {
+      if (attempt >= RATE_LIMIT_RETRIES || !/rate limited/i.test(err?.message || "")) throw err;
+      await new Promise((r) => setTimeout(r, RATE_LIMIT_BACKOFF_MS * (attempt + 1)));
+    }
+  }
+}
+
+// cmux rate-limits system.top per connection; Refresh All polls it from every session at once.
 export async function rpc(method, params) {
-  return socketRpc(method, params);
+  if (method !== "system.top") return socketRpc(method, params);
+  const key = JSON.stringify(params ?? {});
+  let pending = inFlightTop.get(key);
+  if (!pending) {
+    pending = socketRpcWithBackoff(method, params).finally(() => inFlightTop.delete(key));
+    inFlightTop.set(key, pending);
+  }
+  return pending;
 }
 
 export async function listNotifications() {

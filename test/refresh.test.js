@@ -930,6 +930,25 @@ describe("Refresher.refreshAll", () => {
     assert.equal(r2.error, "Workspace not found");
   });
 
+  it("keeps the workspace id when a session's refresh throws", async () => {
+    const cmuxApi = {
+      listAgentWorkspaceIds: async () => new Set(["W1"]),
+      rpc: async () => {
+        throw new Error("Polling rate limited for this connection");
+      },
+      sendText: async () => {},
+      sendKey: async () => {},
+      readScreenByWorkspace: async () => null,
+    };
+    const refresher = new Refresher({ cmuxApi, pollIntervalMs: 10, timeoutMs: 50 });
+
+    const result = await refresher.refreshAll();
+    assert.equal(result.results.length, 1);
+    assert.equal(result.results[0].workspaceId, "W1");
+    assert.equal(result.results[0].ok, false);
+    assert.match(result.results[0].error, /rate limited/);
+  });
+
   it("preserves each session's own permission mode", async () => {
     const workspaces = [
       makeWorkspace("W1", "surface:1", "workspace:W1", "ttys001"),
