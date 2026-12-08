@@ -22,6 +22,8 @@ Watches a PR of mine and keeps it moving until it merges, closes or the watch wi
 - Push only as `git push origin <branch>`. No `-u`. `--force-with-lease` only right after a rebase this skill did, on this PR's branch.
 - Never touch the default branch. Never edit agent config or CI workflow files to make a check pass.
 - Reply on GitHub when addressing review feedback (see Comments). Keep replies to one or two lines.
+- Never enable auto-merge, and never disable it. It is only ever read (`autoMergeRequest`); turning it on is mine to do.
+- Never open a new cmux workspace, pane or session (`cmux new-workspace`, `cmux new-pane`, a dispatch skill, a background agent in its own workspace). Loop in the session this was invoked from, using `Monitor` for the watch. Only the dashboard's Autopilot button starts a fresh session, and that session runs the whole watch itself.
 - Fail safe: when unsure whether something is a real failure, a gate, or a judgment call, report it and wait. Never push a speculative fix.
 
 ## 1. Resolve and set up
@@ -40,7 +42,7 @@ Monitor(
 
 The watcher stays silent on everything that exists when it starts. Monitor caps one arm at 30 minutes: when it expires and the deadline has not passed, re-arm with the same arguments (its state persists, so nothing is replayed).
 
-5. Initial sweep. Detect in parallel: gather conflict/behind state, failing checks and unresolved review findings in one batch of read-only calls. Then execute serially (see Order of work).
+5. Initial sweep. Detect in parallel: gather conflict/behind state, auto-merge state, failing checks and unresolved review findings in one batch of read-only calls. Then execute serially (see Order of work).
 
 ## Order of work
 
@@ -60,7 +62,9 @@ Detection is parallel and read-only; changes are serial because they all land on
 | `CI FAIL <name>` | Real-looking failure | Fix per below. |
 | `CI_SETTLED` | Nothing pending | Summarize: what is green, what is gate-pending, what is blocked. |
 | `COMMENT <id> <author> <where>: <text>` | New review comment, review or PR comment | Handle per Comments. |
-| `CONFLICT` / `BEHIND` | Base moved | Update from base per below. |
+| `CONFLICT` | Branch conflicts with its base | Update from base per below. |
+| `BEHIND` | Base moved | Update from base only if the up-to-date policy below says to; otherwise note it once and wait. |
+| `AUTOMERGE` | Auto-merge was just turned on | Re-evaluate the up-to-date policy: if the branch is behind and the repo requires it, update now. |
 | `MERGED` / `CLOSED` | Done | Summarize, stop, suggest `ExitWorktree` and cleaning up the worktree. |
 | `EXPIRED` | Watch window up | Summarize open items, stop. |
 
@@ -85,6 +89,20 @@ Only unresolved Blocker and Major findings are worked. Minor findings and nits a
 5. Automated reviewer findings: treat Major and Blocker as real work. Treat Minor as optional.
 6. Group several comments from one round into a single commit and push.
 
+### Up-to-date policy
+
+Some repos only allow a merge when the branch is up to date with its base. Updating such a branch re-runs CI and invalidates the last green run, so it is only worth doing when something will actually merge it.
+
+A `BEHIND` branch is updated only when all three hold: the repo requires an up-to-date branch, auto-merge is already on (`gh pr view --json autoMergeRequest` is non-null), and the PR is not a draft that is blocked for another reason. Otherwise do nothing, and say once per watch: "Behind base; will need an update before it can merge. Waiting on auto-merge." A `CONFLICT` is handled regardless, since it blocks the merge on its own.
+
+Does the repo require it? Look up `<owner/repo>@<base>` in `${CLAUDE_PLUGIN_DATA}/repo-policy.json`, an object keyed that way with `{ "requireUpToDate": true|false|null, "source": "ruleset"|"protection"|"unknown", "checkedAt": "YYYY-MM-DD" }`. On a miss or an entry older than 30 days, query and write the result back (read the file, change one key, write it whole; create it if missing):
+
+1. `gh api repos/<repo>/rules/branches/<base>`: needs only read access. `true` when a `required_status_checks` rule has `parameters.strict_required_status_checks_policy: true`.
+2. If that finds no such rule, `gh api repos/<repo>/branches/<base>/protection --jq .required_status_checks.strict`. This often returns 403 or 404 without admin rights; treat that as no answer, not as `false`.
+3. If neither answers, record `null` / `unknown` and treat a `BEHIND` merge state together with auto-merge being on as the signal.
+
+A cached `false` is re-queried if `BEHIND` shows up anyway. The file is user-owned and never committed.
+
 ### Update from base (`CONFLICT` / `BEHIND`)
 
 1. Fetch. If the PR has no reviews yet and only I have pushed to the branch, rebase onto the base (linear history); otherwise merge the base in (keeps approvals). Never force-push a branch that already has reviews.
@@ -99,4 +117,5 @@ Only unresolved Blocker and Major findings are worked. Minor findings and nits a
 
 ## Related
 
+- `${CLAUDE_PLUGIN_DATA}/repo-policy.json` caches which repo and base branch pairs require an up-to-date branch (see Up-to-date policy). Written by the skill, safe to delete.
 - `${CLAUDE_PLUGIN_DATA}/gates.txt` lists approval-gate checks (never fixed). It is optional, user-owned and survives plugin updates. Create it when a new gate is confirmed, one glob per line. `gates.example.txt` next to this file is the template.

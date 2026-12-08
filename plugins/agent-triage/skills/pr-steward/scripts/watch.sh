@@ -12,7 +12,7 @@ here="$(cd "$(dirname "$0")/.." && pwd)"
 gates_file="${PR_STEWARD_GATES:-$here/gates.txt}"
 dir="${TMPDIR:-/tmp}/pr-steward/${repo//\//-}-$pr"
 mkdir -p "$dir"
-touch "$dir/checks" "$dir/comments" "$dir/status"
+touch "$dir/checks" "$dir/comments" "$dir/status" "$dir/automerge"
 me=$(gh api user --jq .login 2>/dev/null || true)
 
 emit() { printf '%s\n' "$*"; }
@@ -48,7 +48,7 @@ while :; do
     exit 0
   fi
 
-  view=$(gh pr view "$pr" -R "$repo" --json state,mergeable,mergeStateStatus,headRefOid 2>/dev/null) || {
+  view=$(gh pr view "$pr" -R "$repo" --json state,mergeable,mergeStateStatus,headRefOid,autoMergeRequest 2>/dev/null) || {
     sleep "$interval"
     continue
   }
@@ -65,6 +65,14 @@ while :; do
         CONFLICTING/*) emit "CONFLICT the branch conflicts with its base ($ms)" ;;
         */BEHIND) emit "BEHIND the branch is behind its base ($ms)" ;;
       esac
+    fi
+  fi
+
+  am=$(jq -r 'if .autoMergeRequest then "on" else "off" end' <<<"$view")
+  if [ "$am" != "$(cat "$dir/automerge")" ]; then
+    echo "$am" >"$dir/automerge"
+    if [ "$first" = 0 ] && [ "$am" = on ]; then
+      emit "AUTOMERGE auto-merge was enabled ($ms)"
     fi
   fi
 

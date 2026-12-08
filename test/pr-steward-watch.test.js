@@ -10,7 +10,7 @@ const SKILL = join(fileURLToPath(new URL(".", import.meta.url)), "..", "plugins/
 
 const GH_STUB = `#!/bin/bash
 case "$1 $2" in
-  "pr view") echo '{"state":"OPEN","mergeable":"MERGEABLE","mergeStateStatus":"CLEAN","headRefOid":"abcdef1234567"}' ;;
+  "pr view") jq -nc --arg ms "\${GH_MERGE_STATE:-CLEAN}" --argjson am "\${GH_AUTOMERGE:-null}" '{state:"OPEN",mergeable:"MERGEABLE",mergeStateStatus:$ms,headRefOid:"abcdef1234567",autoMergeRequest:$am}' ;;
   "pr checks")
     [ -n "$GH_CHECKS" ] && echo "$GH_CHECKS"
     exit "\${GH_CHECKS_EXIT:-0}" ;;
@@ -20,7 +20,7 @@ esac
 
 const FAILING = '[{"name":"unit-tests","bucket":"fail","description":"boom","link":"u"}]';
 
-function runWatch({ withGates, gatesViaEnv = false, checks = FAILING, checksExit = 0 }) {
+function runWatch({ withGates = false, gatesViaEnv = false, checks = FAILING, checksExit = 0, autoMerge = null, priorAutoMerge = null, mergeState = "CLEAN" }) {
   const root = mkdtempSync(join(tmpdir(), "pr-steward-watch-"));
   try {
     const skill = join(root, "skill");
@@ -36,9 +36,10 @@ function runWatch({ withGates, gatesViaEnv = false, checks = FAILING, checksExit
     const state = join(tmp, "pr-steward", "o-r-1");
     mkdirSync(state, { recursive: true });
     writeFileSync(join(state, "seeded"), "");
+    if (priorAutoMerge) writeFileSync(join(state, "automerge"), `${priorAutoMerge}\n`);
     const deadline = Math.floor(Date.now() / 1000) + 4;
     return spawnSync(join(skill, "scripts/watch.sh"), ["o/r", "1", String(deadline), "1"], {
-      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, GH_CHECKS: checks, GH_CHECKS_EXIT: String(checksExit), ...(gatesViaEnv ? { PR_STEWARD_GATES: gatesPath } : {}) },
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, GH_CHECKS: checks, GH_CHECKS_EXIT: String(checksExit), GH_MERGE_STATE: mergeState, GH_AUTOMERGE: autoMerge ?? "null", ...(gatesViaEnv ? { PR_STEWARD_GATES: gatesPath } : {}) },
       encoding: "utf-8",
       timeout: 15000,
     });
@@ -83,5 +84,22 @@ describe("pr-steward watch.sh", () => {
   it("settles green when every check has passed", () => {
     const r = runWatch({ withGates: false, checks: '[{"name":"unit-tests","bucket":"pass"}]' });
     assert.match(r.stdout, /CI_SETTLED no checks pending; failing: none/);
+  });
+
+  const ON = '{"enabledBy":{"login":"me"}}';
+
+  it("emits AUTOMERGE when auto-merge turns on after the watch started", () => {
+    const r = runWatch({ autoMerge: ON, priorAutoMerge: "off", mergeState: "BEHIND" });
+    assert.match(r.stdout, /AUTOMERGE auto-merge was enabled \(MERGEABLE\/BEHIND\)/);
+  });
+
+  it("stays quiet about auto-merge that was already on when the watch started", () => {
+    const r = runWatch({ autoMerge: ON, priorAutoMerge: "on" });
+    assert.doesNotMatch(r.stdout, /AUTOMERGE/);
+  });
+
+  it("stays quiet when auto-merge is off", () => {
+    const r = runWatch({ priorAutoMerge: "off" });
+    assert.doesNotMatch(r.stdout, /AUTOMERGE/);
   });
 });
