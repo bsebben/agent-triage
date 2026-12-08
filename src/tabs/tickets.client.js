@@ -153,7 +153,7 @@ function renderTickets() {
     queue.innerHTML = `<div class="empty-state">${hint}</div>`;
     return;
   }
-  const filterBar = `<div class="tickets-filter-bar">
+  const filterBar = `<div class="tickets-filter-bar" data-refresh-slot>
     ${pills.map(renderTicketPill).join("")}
     ${statuses.length > 1 ? renderTicketStatusFilter(statuses) : ""}
     ${renderTicketSweepButton()}
