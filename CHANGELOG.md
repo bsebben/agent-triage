@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.76.1] - 2026-12-08
+
+### Fixed
+
+- Refresh All on the Workspaces tab no longer fails with "Polling rate limited for this connection". Concurrent `system.top` calls now share one request and retry with backoff, and a failed session keeps its workspace ID in the results.
+
 ## [1.76.0] - 2026-12-08
 
 ### Added

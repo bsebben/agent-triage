@@ -379,19 +379,16 @@ export class Refresher {
 
     const results = await Promise.allSettled(
       workspaceIds.map(async (id) => {
-        const result = await this.refreshSession(id, { dangerous });
-        return { workspaceId: id, ...result };
+        try {
+          const result = await this.refreshSession(id, { dangerous });
+          return { workspaceId: id, ...result };
+        } catch (err) {
+          return { workspaceId: id, ok: false, error: err?.message || "Unknown error" };
+        }
       }),
     );
 
-    return {
-      ok: true,
-      results: results.map((r) =>
-        r.status === "fulfilled"
-          ? r.value
-          : { workspaceId: null, ok: false, error: r.reason?.message || "Unknown error" },
-      ),
-    };
+    return { ok: true, results: results.map((r) => r.value) };
   }
 }
 
