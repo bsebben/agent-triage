@@ -378,6 +378,12 @@ main { padding: 8px; position: relative; }
   z-index: 10;
   transition: color 0.15s, border-color 0.15s;
 }
+.refresh-btn-inline {
+  position: static;
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 2px 8px;
+}
 .refresh-btn:hover { color: var(--text); border-color: var(--text-dim); }
 .refresh-btn.refreshing { color: var(--text-dim); pointer-events: none; }
 .refresh-btn.refresh-ok { color: var(--clr-completion); border-color: var(--clr-completion); }
@@ -1290,6 +1296,8 @@ a.deploy-dot:hover {
   display: inline-flex;
   align-items: center;
   margin-left: auto;
+  flex-shrink: 0;
+  white-space: nowrap;
   background: var(--surface);
   border: 1px solid var(--border);
   color: var(--text-dim);

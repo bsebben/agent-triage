@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.75.2] - 2026-12-08
+
+### Fixed
+
+- The Tickets tab's **Refresh** button no longer covers **Sweep tickets**; the two sit side by side in the filter bar whatever the Refresh label says.
+
 ## [1.75.1] - 2026-12-07
 
 ### Fixed

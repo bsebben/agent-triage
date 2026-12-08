@@ -177,8 +177,16 @@ function render() {
     const rs = refreshStates[activeTab] || {};
     const cls = rs.cls ? ` ${rs.cls}` : "";
     const text = rs.text || "\u21bb Refresh";
-    queue.insertAdjacentHTML("afterbegin",
-      `<button class="refresh-btn${cls}" title="Refresh" onclick="refreshTab()">${text}</button>`);
+    // A tab whose toolbar already has right-aligned controls marks a slot so the button
+    // joins that row instead of floating over it.
+    const slot = queue.querySelector("[data-refresh-slot]");
+    if (slot) {
+      slot.insertAdjacentHTML("beforeend",
+        `<button class="refresh-btn refresh-btn-inline${cls}" title="Refresh" onclick="refreshTab()">${text}</button>`);
+    } else {
+      queue.insertAdjacentHTML("afterbegin",
+        `<button class="refresh-btn${cls}" title="Refresh" onclick="refreshTab()">${text}</button>`);
+    }
   }
 
   selectedIndex = -1;
