@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.76.0] - 2026-12-08
+
+### Added
+
+- The PR steward now handles repos that only merge up-to-date branches: when auto-merge is already on and the branch is behind, it updates the branch so the PR can merge, and otherwise leaves a behind branch alone. Which repos require this is cached in `repo-policy.json` next to `gates.txt`. The watcher emits a new `AUTOMERGE` event when auto-merge is turned on.
+
+### Changed
+
+- The PR steward never opens a new cmux workspace, pane or session; it loops in the session it was started from. It also never turns auto-merge on or off.
+
 ## [1.75.3] - 2026-12-08
 
 ### Changed
