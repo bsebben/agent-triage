@@ -851,10 +851,10 @@ describe("shouldShowDeployDots", () => {
 const actor = (login, type = "User") => ({ login, __typename: type });
 const review = (state, a) => ({ state, author: a });
 const thread = (isResolved, a, extra = {}) => ({ isResolved, isOutdated: false, comments: { nodes: a ? [{ author: a }] : [] }, ...extra });
-const prNode = ({ reviews, threads, hasNextPage = false, author = "carol" } = {}) => ({
+const prNode = ({ reviews, threads, hasPreviousPage = false, author = "carol" } = {}) => ({
   author: { login: author },
   latestReviews: reviews ? { nodes: reviews } : undefined,
-  reviewThreads: threads ? { pageInfo: { hasNextPage }, nodes: threads } : undefined,
+  reviewThreads: threads ? { pageInfo: { hasPreviousPage }, nodes: threads } : undefined,
 });
 
 describe("isBotActor", () => {
@@ -985,9 +985,9 @@ describe("summarizeReviewers", () => {
     assert.equal(r.bot.threadsSeen, 1);
   });
 
-  it("reports threadsTruncated from hasNextPage", () => {
-    assert.equal(summarizeReviewers(prNode({ threads: [], hasNextPage: true }), { viewerLogin: null }).threadsTruncated, true);
-    assert.equal(summarizeReviewers(prNode({ threads: [], hasNextPage: false }), { viewerLogin: null }).threadsTruncated, false);
+  it("reports threadsTruncated from hasPreviousPage", () => {
+    assert.equal(summarizeReviewers(prNode({ threads: [], hasPreviousPage: true }), { viewerLogin: null }).threadsTruncated, true);
+    assert.equal(summarizeReviewers(prNode({ threads: [], hasPreviousPage: false }), { viewerLogin: null }).threadsTruncated, false);
   });
 });
 

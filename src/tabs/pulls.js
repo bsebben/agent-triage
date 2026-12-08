@@ -95,8 +95,9 @@ query($q: String!, $n: Int!, $after: String) {
         }
         # GraphQL rate-limit cost multiplies nested lists by their maximum size, so this
         # cap is a budget: first: 10 keeps a 50-PR page near 7 points, first: 100 is 53.
-        reviewThreads(first: 10) {
-          pageInfo { hasNextPage }
+        # last: older threads get resolved first, so the newest window likeliest holds open ones.
+        reviewThreads(last: 10) {
+          pageInfo { hasPreviousPage }
           nodes { isResolved isOutdated comments(first: 1) { nodes { author { login __typename } } } }
         }
         # Authoritative "still awaiting review" list; the search index lags it. A 50-PR
@@ -725,7 +726,7 @@ export function summarizeReviewers(node, { viewerLogin = null } = {}) {
     if (!approvers.has(login)) blockingThreads++;
   }
 
-  return { ...groups, blockingThreads, threadsTruncated: node.reviewThreads?.pageInfo?.hasNextPage === true };
+  return { ...groups, blockingThreads, threadsTruncated: node.reviewThreads?.pageInfo?.hasPreviousPage === true };
 }
 
 // Display text for the unresolved-thread count: capped at one digit, and marked when

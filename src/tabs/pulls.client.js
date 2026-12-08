@@ -423,7 +423,7 @@ function reviewerGroup(kind, group, truncated, unknownThreads = false) {
     const title = `${text.endsWith("+") ? "At least " : ""}${n} unresolved thread${n === 1 ? "" : "s"}`;
     indicators.push(`<span class="pull-rev-ind pull-rev-comments" title="${escapeHtml(title)}">${iconComment()}${text}</span>`);
   } else if (unknownThreads) {
-    const title = "No unresolved threads among the first 10; there may be more";
+    const title = "No unresolved threads among the latest 10; there may be older ones";
     indicators.push(`<span class="pull-rev-ind pull-rev-unknown" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}">${iconComment()}0+</span>`);
   }
   if (group.approved.length > 0) {

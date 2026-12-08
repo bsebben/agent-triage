@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.75.3] - 2026-12-08
+
+### Changed
+
+- The Pulls tab now reads each PR's newest 10 review threads instead of the oldest 10, so a still-open thread on a long PR is far less likely to hide behind a muted 0+ after the older ones were resolved.
+
 ## [1.75.2] - 2026-12-08
 
 ### Fixed
