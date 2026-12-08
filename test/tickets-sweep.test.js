@@ -51,6 +51,11 @@ describe("ticket sweep button", () => {
     assert.match(sandbox.queue.innerHTML, /class="tickets-sweep-btn"/);
   });
 
+  it("marks the filter bar as the refresh button's slot so the two sit side by side", () => {
+    sandbox.renderTickets();
+    assert.match(sandbox.queue.innerHTML, /class="tickets-filter-bar" data-refresh-slot/);
+  });
+
   it("spins while a sweep is running, even with the popup closed, and stops when it finishes", async () => {
     const serveJob = (job) => {
       sandbox.fetch = async () => ({ json: async () => ({ job }) });
