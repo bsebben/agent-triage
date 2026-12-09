@@ -323,12 +323,11 @@ async function apiPost(endpoint, body) {
   return res.json();
 }
 
-async function newSession(cwd, dangerous) {
-  const body = { command: "claude" };
-  if (cwd) body.cwd = cwd;
-  if (dangerous) body.dangerous = true;
-  const res = await apiPost("new-workspace", body);
-  if (res.error && res.limit) showWorkspaceLimitAlert(res);
+function newSession(cwd, dangerous) {
+  openNewSessionModal(cwd, dangerous, async (body) => {
+    const res = await apiPost("new-workspace", body);
+    if (res.error && res.limit) showWorkspaceLimitAlert(res);
+  });
 }
 
 async function newWorkspace(cwd) {

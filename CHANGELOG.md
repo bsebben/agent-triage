@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.77.0] - 2026-12-09
+
+### Added
+
+- New Session buttons on the Workspaces tab now open a prompt overlay. Type a starting prompt and press Enter to start the session with it, or press Enter on an empty box to start without one. Shift+Enter adds a new line, and shift-clicking the button pre-ticks the dangerous option.
+
 ## [1.76.1] - 2026-12-08
 
 ### Fixed
