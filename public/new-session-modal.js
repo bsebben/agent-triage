@@ -11,23 +11,24 @@ function buildNewSessionBody(cwd, prompt, dangerous) {
   return body;
 }
 
-function newSessionModalTitle(cwd) {
-  const name = (cwd || "").replace(/\/+$/, "").split("/").pop();
-  return name ? `New Session — ${name}` : "New Session";
+function newSessionModalPath(cwd) {
+  return (cwd || "").replace(/\/+$/, "");
 }
 
 function openNewSessionModal(cwd, dangerous, onSubmit) {
   if (newSessionModalOpen) return;
   newSessionModalOpen = true;
 
+  const path = newSessionModalPath(cwd);
   const panel = document.createElement("div");
   panel.className = "modal-panel new-session-modal";
   panel.innerHTML = `
     <div class="modal-header">
-      <span class="modal-title">${escapeHtml(newSessionModalTitle(cwd))}</span>
+      <span class="modal-title">New Session</span>
       <button class="modal-close" aria-label="Close">&times;</button>
     </div>
     <div class="modal-body">
+      ${path ? `<div class="new-session-path" title="${escapeHtml(path)}">${escapeHtml(path)}</div>` : ""}
       <textarea class="new-session-prompt" rows="6" placeholder="Starting prompt (optional). Enter starts the session, Shift+Enter adds a new line. Leave empty to start without a prompt."></textarea>
       <label class="new-session-dangerous">
         <input type="checkbox"${dangerous ? " checked" : ""}> Skip permission prompts (dangerous)

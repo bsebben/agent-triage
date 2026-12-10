@@ -155,7 +155,7 @@ describe("Queue", () => {
     assert.equal(groups[0].items.length, 3);
   });
 
-  it("targets new-session/new-terminal at a worktree, not the repo root, when no item is in the main checkout", () => {
+  it("targets new-session/new-terminal at the repo root even when every item is in a worktree", () => {
     queue.upsert({
       id: "A",
       category: "idle",
@@ -178,8 +178,7 @@ describe("Queue", () => {
     });
     const { groups } = queue.grouped();
     assert.equal(groups.length, 1);
-    assert.notEqual(groups[0].directory, `${HOME}/workspace/my-project`);
-    assert.equal(groups[0].directory, `${HOME}/workspace/my-project-worktrees/wt-a`);
+    assert.equal(groups[0].directory, `${HOME}/workspace/my-project`);
   });
 
   it("keeps grouping plain non-repo folders by directory", () => {

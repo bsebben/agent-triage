@@ -30,12 +30,12 @@ describe("buildNewSessionBody", () => {
   });
 });
 
-describe("newSessionModalTitle", () => {
-  it("names the directory's basename", () => {
-    assert.equal(sandbox.newSessionModalTitle("/work/my-project/"), "New Session — my-project");
+describe("newSessionModalPath", () => {
+  it("returns the full directory without a trailing slash", () => {
+    assert.equal(sandbox.newSessionModalPath("/work/my-project/"), "/work/my-project");
   });
 
-  it("falls back to a bare title without a directory", () => {
-    assert.equal(sandbox.newSessionModalTitle(undefined), "New Session");
+  it("is empty without a directory", () => {
+    assert.equal(sandbox.newSessionModalPath(undefined), "");
   });
 });
