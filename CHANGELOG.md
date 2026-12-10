@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.78.1] - 2026-12-10
+
+### Changed
+
+- The PR Steward watcher is now started as a plain `bash watch.sh ...` command, with the gates file passed as a fifth argument instead of a leading environment variable, so a single sandbox exclusion for the script can match it.
+
 ## [1.78.0] - 2026-12-10
 
 ### Added

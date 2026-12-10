@@ -20,13 +20,13 @@ esac
 
 const FAILING = '[{"name":"unit-tests","bucket":"fail","description":"boom","link":"u"}]';
 
-function runWatch({ withGates = false, gatesViaEnv = false, checks = FAILING, checksExit = 0, autoMerge = null, priorAutoMerge = null, mergeState = "CLEAN" }) {
+function runWatch({ withGates = false, gatesViaEnv = false, gatesViaArg = false, checks = FAILING, checksExit = 0, autoMerge = null, priorAutoMerge = null, mergeState = "CLEAN" }) {
   const root = mkdtempSync(join(tmpdir(), "pr-steward-watch-"));
   try {
     const skill = join(root, "skill");
     cpSync(SKILL, skill, { recursive: true });
     rmSync(join(skill, "gates.txt"), { force: true });
-    const gatesPath = gatesViaEnv ? join(root, "elsewhere-gates.txt") : join(skill, "gates.txt");
+    const gatesPath = gatesViaEnv || gatesViaArg ? join(root, "elsewhere-gates.txt") : join(skill, "gates.txt");
     if (withGates) writeFileSync(gatesPath, "unit-*\n");
     const bin = join(root, "bin");
     mkdirSync(bin);
@@ -38,7 +38,7 @@ function runWatch({ withGates = false, gatesViaEnv = false, checks = FAILING, ch
     writeFileSync(join(state, "seeded"), "");
     if (priorAutoMerge) writeFileSync(join(state, "automerge"), `${priorAutoMerge}\n`);
     const deadline = Math.floor(Date.now() / 1000) + 4;
-    return spawnSync(join(skill, "scripts/watch.sh"), ["o/r", "1", String(deadline), "1"], {
+    return spawnSync(join(skill, "scripts/watch.sh"), ["o/r", "1", String(deadline), "1", ...(gatesViaArg ? [gatesPath] : [])], {
       env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TMPDIR: tmp, GH_CHECKS: checks, GH_CHECKS_EXIT: String(checksExit), GH_MERGE_STATE: mergeState, GH_AUTOMERGE: autoMerge ?? "null", ...(gatesViaEnv ? { PR_STEWARD_GATES: gatesPath } : {}) },
       encoding: "utf-8",
       timeout: 15000,
@@ -62,6 +62,11 @@ describe("pr-steward watch.sh", () => {
 
   it("reads the gate list from PR_STEWARD_GATES when set", () => {
     const r = runWatch({ withGates: true, gatesViaEnv: true });
+    assert.match(r.stdout, /CI GATE unit-tests/);
+  });
+
+  it("reads the gate list from the fifth argument, which wins over PR_STEWARD_GATES", () => {
+    const r = runWatch({ withGates: true, gatesViaArg: true });
     assert.match(r.stdout, /CI GATE unit-tests/);
   });
 

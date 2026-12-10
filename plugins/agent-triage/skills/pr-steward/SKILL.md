@@ -35,7 +35,7 @@ Watches a PR of mine and keeps it moving until it merges, closes or the watch wi
 
 ```
 Monitor(
-  command: "PR_STEWARD_GATES=${CLAUDE_PLUGIN_DATA}/gates.txt bash ${CLAUDE_PLUGIN_ROOT}/skills/pr-steward/scripts/watch.sh <owner/repo> <pr> <deadline-epoch>",
+  command: "bash ${CLAUDE_PLUGIN_ROOT}/skills/pr-steward/scripts/watch.sh <owner/repo> <pr> <deadline-epoch> 60 ${CLAUDE_PLUGIN_DATA}/gates.txt",
   description: "PR <n> events (CI, comments, conflicts)",
   timeout_ms: 1800000)
 ```
