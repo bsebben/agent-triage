@@ -106,8 +106,20 @@ A cached `false` is re-queried if `BEHIND` shows up anyway. The file is user-own
 ### Update from base (`CONFLICT` / `BEHIND`)
 
 1. Fetch. If the PR has no reviews yet and only I have pushed to the branch, rebase onto the base (linear history); otherwise merge the base in (keeps approvals). Never force-push a branch that already has reviews.
-2. Resolve mechanical conflicts (imports, adjacent edits, lockfiles, generated files, changelog and version lines). Anything where the two sides change logic differently: stop, report the conflicting hunks, wait.
-3. Run the affected tests, push (`--force-with-lease` after a rebase only).
+2. Classify every conflicting hunk before touching it.
+   - Resolve on your own only when every hunk is a version line, a changelog entry, a lockfile, an import, or two additions in the same spot that don't interact.
+   - Stop and ask when any hunk touches logic or behavior (source, tests, config shape, skill text), when you can't tell what each side intended, or when a check in step 4 fails. Report the hunks and wait.
+3. Resolve the simple ones.
+   - Edit conflict markers with the `Edit` tool. Do not use `git checkout --theirs/--ours`, `git restore` or `git checkout -- <path>`: they overwrite whole files, dropping edits that never conflicted, and they always prompt.
+   - A version collision (the base already took the number this PR bumped to): resolve `package.json` and `package-lock.json` by taking the base's version with `Edit`, then run `npm version <next> --no-git-tag-version` so both files stay in sync. Keep both changelog entries, newest version on top.
+   - Commit the resolution with `git commit -F <file>`.
+4. Verify before pushing; a resolved conflict is not a correct one.
+   - No conflict markers remain, and the chosen version is above the base's.
+   - `git diff <base>` touches only this PR's own files, and the changelog holds only this PR's entries. For a stacked PR the base is its parent branch.
+   - `git rerere` can silently replay an earlier resolution: re-check any version or changelog it applied.
+   - The affected tests pass.
+5. Push (`--force-with-lease` after a rebase only).
+   - `git fetch`, `git merge`, `git rebase` and `git push` can fail inside the sandbox because it hides SSH credentials. Retry the same command with `dangerouslyDisableSandbox: true` rather than working around it.
 
 ## Status block
 
