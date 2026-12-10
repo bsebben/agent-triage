@@ -89,8 +89,30 @@ function renderTicketSweepJob(job) {
 
 let ticketSweepModalOpen = false;
 
-async function openTicketSweepModal({ showExisting = false } = {}) {
+async function startTicketSweepQuietly() {
+  const result = await fetch("/api/ticket-sweep/preview", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{}",
+  }).then((r) => r.json());
+  if (!result.ok) {
+    showToast(result.error || "Could not start the sweep");
+    return;
+  }
+  showToast("Ticket sweep started. The results open here when it finishes.", 4000);
+  trackTicketSweep();
+}
+
+async function openTicketSweepModal({ showExisting = false, quietStart = false } = {}) {
   if (ticketSweepModalOpen) return;
+  if (quietStart) {
+    let existing = null;
+    try {
+      existing = (await (await fetch("/api/ticket-sweep")).json()).job;
+    } catch { /* treat as no existing job */ }
+    const inFlightOrReviewable = existing && ["previewing", "applying", "preview"].includes(existing.phase);
+    if (!inFlightOrReviewable) return startTicketSweepQuietly();
+  }
   ticketSweepModalOpen = true;
   const panel = document.createElement("div");
   panel.className = "modal-panel sweep-panel";

@@ -32,6 +32,16 @@ export const INTEGRATIONS = [
     installScript: "bin/install-worktree-hook.sh",
     uninstallScript: "bin/uninstall-worktree-hook.sh",
   },
+  {
+    id: "plugin-autoupdate",
+    name: "Plugin auto-update",
+    description:
+      "Keeps the agent-triage plugin's skills (pr-steward, ticket-sweep and the rest) current. Claude Code caches an installed plugin at the commit it was installed from and doesn't refresh it otherwise.",
+    warning:
+      "Sets autoUpdate on the agent-triage marketplace in ~/.claude/settings.json. If the marketplace was added from a local checkout, Claude Code updates the plugin from whatever branch that checkout has open.",
+    installScript: "bin/install-plugin-autoupdate.sh",
+    uninstallScript: "bin/uninstall-plugin-autoupdate.sh",
+  },
 ];
 
 function findIntegration(id) {

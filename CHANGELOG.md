@@ -5,12 +5,42 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [1.79.0] - 2026-12-10
+## [1.82.0] - 2026-12-10
 
 ### Added
 
 - `tabs.tickets.sweepRequireAcceptance` (default `false`, config migration to configVersion 5). When on, the ticket sweep only moves a ticket to the merged status if its description has a non-empty `## Acceptance` section. Tickets without one appear under "Needs acceptance guidance" and are not moved. The gate follows `sweepMergedStatus`, so it works for `Done` as well as a QA or acceptance status.
 - Sweep moves now list every PR matched to the ticket and can carry a note when the PRs may not fully deliver it.
+
+## [1.81.0] - 2026-12-10
+
+### Changed
+
+- Starting a ticket sweep now shows a short auto-dismissing toast instead of opening a progress dialog. The results popup still opens on its own when the sweep finishes, and an in-flight or unreviewed sweep still reopens the dialog.
+
+## [1.80.0] - 2026-12-10
+
+### Added
+
+- PR Steward's status block now shows a `Needs manual retry` line with a short link to the build when a Buildkite check fails, says the steward can't retry it, and, when `BUILDKITE_API_TOKEN` is set, names jobs stuck in `waiting` behind the failure. The skill's "CI failures" step now surfaces that request instead of silently skipping the retry.
+
+## [1.79.1] - 2026-12-10
+
+### Changed
+
+- PR Steward's "Update from base" step now resolves conflicts with `Edit` and `npm version` instead of `git checkout --theirs`, so a version or changelog collision is fixed without a permission prompt, and notes which git calls need the sandbox off.
+
+## [1.79.0] - 2026-12-10
+
+### Added
+
+- A **Plugin auto-update** integration in Settings, which sets `autoUpdate` on the `agent-triage` marketplace so Claude Code keeps the plugin's skills current instead of leaving them at the commit they were installed from. Enabling it asks for confirmation first, and disabling it removes only that field.
+
+## [1.78.2] - 2026-12-10
+
+### Fixed
+
+- Refreshing a session now resumes it instead of starting a fresh one when Claude's exit line carries extra flags such as `--settings <file>`. The full resume line is captured and replayed as printed.
 
 ## [1.78.1] - 2026-12-10
 

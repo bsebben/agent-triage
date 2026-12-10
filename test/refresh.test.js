@@ -212,6 +212,11 @@ describe("SESSION_ID_PATTERN", () => {
     assert.equal(match[1], "dbac4eb4-bc8b-4130-b4cd-124e736f645a");
   });
 
+  it("matches when flags precede --resume", () => {
+    const line = "claude --settings /Users/me/.cmuxterm/claude-settings/abc.json --resume 9abf85ed-71c4-4bae-91ea-a6723c293a8a";
+    assert.equal(line.match(SESSION_ID_PATTERN)[1], "9abf85ed-71c4-4bae-91ea-a6723c293a8a");
+  });
+
   it("does not match random text", () => {
     assert.equal("hello world".match(SESSION_ID_PATTERN), null);
   });
@@ -319,6 +324,18 @@ describe("Refresher.refreshSession", () => {
     const relaunchCmd = pane.sentTexts.find((t) => t.startsWith("claude"));
     assert.ok(relaunchCmd, "should have sent a relaunch command");
     assert.equal(relaunchCmd, "claude", "should start fresh without --continue or --resume");
+  });
+
+  it("replays the full resume line, including the --settings cmux injects", async () => {
+    const ws = makeWorkspace("W1", "surface:1", "workspace:W1", "ttysTest");
+    const printed = "claude --settings /Users/me/.cmuxterm/claude-settings/abc.json --resume 9abf85ed-71c4-4bae-91ea-a6723c293a8a";
+    const pane = makePane(`Resume this session with:\n${printed}\n➜  my-project \n`);
+    const refresher = new Refresher({ cmuxApi: makeCmuxApi(pane, [ws]), execFileFn: mockExecFile, pollIntervalMs: 10, timeoutMs: 3000 });
+
+    const result = await refresher.refreshSession("W1");
+    assert.equal(result.ok, true);
+    assert.equal(result.sessionId, "9abf85ed-71c4-4bae-91ea-a6723c293a8a");
+    assert.equal(pane.sentTexts.find((t) => t.startsWith("claude")), printed);
   });
 
   it("never renames the workspace", async () => {

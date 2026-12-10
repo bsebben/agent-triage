@@ -7,6 +7,8 @@ repo=$1
 pr=$2
 deadline=${3:-}
 
+stdout_is_tty=0
+[ -t 1 ] && stdout_is_tty=1
 here="$(cd "$(dirname "$0")/.." && pwd)"
 gates_file="${PR_STEWARD_GATES:-$here/gates.txt}"
 policy_file="${PR_STEWARD_POLICY:-${CLAUDE_PLUGIN_DATA:+$CLAUDE_PLUGIN_DATA/repo-policy.json}}"
@@ -66,6 +68,18 @@ require_up_to_date() {
   case "$value" in true | false) echo "$value" ;; *) echo unknown ;; esac
 }
 
+hyperlink() {
+  if [ "$stdout_is_tty" = 1 ]; then printf '\e]8;;%s\e\\%s\e]8;;\e\\' "$1" "$2"; else printf '%s' "$1"; fi
+}
+
+# Names jobs left in `waiting` behind a failed one; needs BUILDKITE_API_TOKEN, prints nothing without it.
+stuck_jobs() {
+  [ -n "${BUILDKITE_API_TOKEN:-}" ] || return 0
+  curl -fsS --max-time 10 -H "Authorization: Bearer $BUILDKITE_API_TOKEN" \
+    "https://api.buildkite.com/v2/organizations/$1/pipelines/$2/builds/$3" 2>/dev/null |
+    jq -r '[.jobs[]? | select(.type == "script" and (.state == "waiting" or .state == "waiting_failed")) | (.name // .step_key // "unnamed job")] | join(", ")' 2>/dev/null
+}
+
 view=$(gh pr view "$pr" -R "$repo" --json state,isDraft,mergeable,mergeStateStatus,autoMergeRequest,reviewDecision,baseRefName 2>/dev/null) || {
   echo "status unavailable: could not read PR $pr in $repo"
   exit 0
@@ -96,11 +110,12 @@ behind_idle=0
 [ "$behind" = 1 ] && [ "$auto" = off ] && [ "$required" = true ] && behind_idle=1
 
 # gh exits non-zero while checks fail or are pending, yet still prints the JSON.
-checks=$(gh pr checks "$pr" -R "$repo" --json name,bucket 2>/dev/null)
+checks=$(gh pr checks "$pr" -R "$repo" --json name,bucket,link 2>/dev/null)
 [ -n "$checks" ] || checks='[]'
 passing=0 running=0 gates=0
 failing_names=()
-while IFS=$'\t' read -r name bucket; do
+failing_links=()
+while IFS=$'\t' read -r name bucket link; do
   [ -n "$name" ] || continue
   case "$bucket" in
     pass | skipping) passing=$((passing + 1)) ;;
@@ -108,11 +123,24 @@ while IFS=$'\t' read -r name bucket; do
       if is_listed_gate "$name"; then gates=$((gates + 1)); else running=$((running + 1)); fi
       ;;
     fail | cancel)
-      if is_listed_gate "$name"; then gates=$((gates + 1)); else failing_names+=("$name"); fi
+      if is_listed_gate "$name"; then gates=$((gates + 1)); else failing_names+=("$name"); failing_links+=("$link"); fi
       ;;
   esac
-done < <(jq -r '.[] | [.name, .bucket] | @tsv' <<<"$checks")
+done < <(jq -r '.[] | [.name, .bucket, (.link // "")] | @tsv' <<<"$checks")
 failing=${#failing_names[@]}
+
+# The steward's Buildkite access is read-only, so a failed build can only be retried by hand.
+retry_labels=()
+retry_urls=()
+retry_stuck=()
+buildkite_re='^https://buildkite\.com/([^/]+)/([^/]+)/builds/([0-9]+)'
+for link in ${failing_links[@]+"${failing_links[@]}"}; do
+  [[ "$link" =~ $buildkite_re ]] || continue
+  case " ${retry_urls[*]:-} " in *" ${BASH_REMATCH[0]} "*) continue ;; esac
+  retry_urls+=("${BASH_REMATCH[0]}")
+  retry_labels+=("build #${BASH_REMATCH[3]}")
+  retry_stuck+=("$(stuck_jobs "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}")")
+done
 
 owner=${repo%%/*}
 name=${repo#*/}
@@ -231,8 +259,20 @@ done
 echo "$bottom"
 
 if [ ${#todo[@]} -gt 0 ]; then
-  printf '%-16s %s\n' "Left to do" "$(join "${todo[@]}")"
-  [ ${#waiting[@]} -gt 0 ] && printf '%-16s %s\n' "Waiting on you" "$(join "${waiting[@]}")"
+  printf '%-19s %s\n' "Left to do" "$(join "${todo[@]}")"
+  if [ ${#retry_urls[@]} -gt 0 ]; then
+    links=""
+    for i in "${!retry_urls[@]}"; do links+="$(hyperlink "${retry_urls[$i]}" "${retry_labels[$i]}")  "; done
+    printf '%-19s %s\n' "Needs manual retry" "${links%  }"
+    printf '%-19s %s\n' "" "Steward has read-only Buildkite access and can't retry. Press \"Retry failures\" if the log shows no cause tied to this PR."
+    for i in "${!retry_urls[@]}"; do
+      if [ -n "${retry_stuck[$i]}" ]; then
+        printf '%-19s %s\n' "Stuck in waiting" "${retry_labels[$i]}: ${retry_stuck[$i]}"
+      fi
+    done
+    [ -z "${BUILDKITE_API_TOKEN:-}" ] && printf '%-19s %s\n' "" "Jobs downstream of the failure may be stuck in waiting; open the build to check (set BUILDKITE_API_TOKEN to have them named here)."
+  fi
+  [ ${#waiting[@]} -gt 0 ] && printf '%-19s %s\n' "Waiting on you" "$(join "${waiting[@]}")"
 else
   G1="▄▀▀▀" G2="█ ▀█" G3="▀▄▄▀"
   O1="▄▀▀▄" O2="█  █" O3="▀▄▄▀"
