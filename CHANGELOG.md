@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- PR Steward's "Update from base" step now resolves conflicts with `Edit` and `npm version` instead of `git checkout --theirs`, so a version or changelog collision is fixed without a permission prompt, and notes which git calls need the sandbox off.
+- PR Steward's "Update from base" step now says which conflicts to resolve on its own (version lines, changelog entries, lockfiles, imports, independent additions) and which to stop and ask about (anything touching logic or behavior). It resolves with `Edit` and `npm version` instead of `git checkout --theirs`, so a version or changelog collision is fixed without a permission prompt, verifies the result against the base before pushing, and notes which git calls need the sandbox off.
 
 ## [1.79.0] - 2026-12-10
 
