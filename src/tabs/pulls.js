@@ -2,6 +2,7 @@
 import { execFile, execFileSync } from "node:child_process";
 import { promisify } from "node:util";
 import { startPolling } from "../utils.js";
+import { resolveOffBaseComment } from "../pr-comment.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -19,6 +20,9 @@ export const defaults = {
   deployStatusUrl: null,
   // SLA (in days) for open PRs in the Mine/Reviews sub-tabs. Nullable to allow disabling.
   slaDays: 2,
+  // Comment text for the "use a stack" action on PRs aimed at a non-default base (or set
+  // OFF_BASE_COMMENT). Null hides the action. Never hardcode it: this repository is public.
+  offBaseComment: null,
 };
 
 // Base URL of the deploy-status API, resolved at init() from config or the
@@ -126,6 +130,7 @@ async function init(tabConfig, onUpdate) {
   tab.available = ghAvailable;
   tab.hint = ghAvailable ? null : "GitHub CLI (gh) not found. Install it with: brew install gh";
   tab.slaDays = cfg.slaDays;
+  tab.offBaseComment = resolveOffBaseComment(cfg);
 
   console.log(`Config: pulls ${cfg.enabled ? "enabled" : "disabled"}${ghAvailable ? "" : " (gh CLI not found)"}`);
   if (!cfg.enabled || !ghAvailable) return;

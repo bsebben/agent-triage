@@ -78,7 +78,9 @@ function renderDirectoryPicker() {
 }
 
 function renderDrawerContent(item, type, repo, bucket) {
-  const actions = type === "pr" ? prActions.filter((a) => isActionAvailable(a, bucket)) : ticketActions;
+  const actions = type === "pr"
+    ? prActions.filter((a) => isActionAvailable(a, bucket, item, appConfig.pulls))
+    : ticketActions;
   const title = type === "pr"
     ? `<span class="drawer-title-key">#${item.number}</span> ${escapeHtml(item.title)}`
     : `<span class="drawer-title-key">${escapeHtml(item.key)}</span> ${escapeHtml(item.summary)}`;
@@ -165,6 +167,11 @@ function openActionDrawer(item, type, repo, bucket) {
       const actions = type === "pr" ? prActions : ticketActions;
       const action = actions.find((a) => a.id === actionId);
       if (!action) return;
+      if (action.post) {
+        closeActionDrawer();
+        confirmAndPost(action, item);
+        return;
+      }
       const dangerous = e.shiftKey;
       const el = drawerEl;
       const body = {
@@ -196,6 +203,40 @@ function openActionDrawer(item, type, repo, bucket) {
   closeDrawer = openOverlay(drawerEl, {
     onClose: () => { drawerEl.remove(); drawerEl = null; closeDrawer = null; },
   });
+}
+
+// Posting is visible to everyone on the PR, so show the exact text and ask first.
+function confirmAndPost(action, pr) {
+  const text = action.post.confirmText(appConfig.pulls);
+  const panel = document.createElement("div");
+  panel.className = "modal-panel";
+  panel.innerHTML = `
+    <div class="modal-header">
+      <span class="modal-title">Comment on #${pr.number}?</span>
+      <button class="modal-close" type="button" aria-label="Close">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p>This will post the following comment on the PR:</p>
+      <blockquote style="white-space:pre-wrap;margin:8px 0">${escapeHtml(text)}</blockquote>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+        <button class="btn" type="button" data-action="cancel">Cancel</button>
+        <button class="btn primary" type="button" data-action="confirm">Post comment</button>
+      </div>
+    </div>
+  `;
+  let close;
+  panel.querySelector(".modal-close").addEventListener("click", () => close?.());
+  panel.querySelector('[data-action="cancel"]').addEventListener("click", () => close?.());
+  panel.querySelector('[data-action="confirm"]').addEventListener("click", async () => {
+    close?.();
+    try {
+      const res = await apiPost(action.post.endpoint, { url: pr.url });
+      showToast(res.ok ? `Commented on #${pr.number}` : `Comment failed: ${res.error || "unknown error"}`, res.ok ? 3000 : 6000);
+    } catch (err) {
+      showToast(`Comment failed: ${err.message}`, 6000);
+    }
+  });
+  close = openOverlay(panel, { onClose: () => panel.remove() });
 }
 
 // Word-boundary truncation so the instant workspace name never cuts mid-word. Only used
