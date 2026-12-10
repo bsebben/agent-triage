@@ -9,7 +9,6 @@ NAME="agent-triage"
 SETTINGS="${HOME}/.claude/settings.json"
 KNOWN="${HOME}/.claude/plugins/known_marketplaces.json"
 
-# --check: exit 0 if on, 1 otherwise, with no side effects (the Integrations UI polls it).
 if [[ "$1" == "--check" ]]; then
   command -v jq >/dev/null 2>&1 || exit 1
   jq -e --arg name "$NAME" '.extraKnownMarketplaces[$name].autoUpdate == true' \
@@ -34,7 +33,6 @@ if jq -e --arg name "$NAME" '.extraKnownMarketplaces[$name].autoUpdate == true' 
   exit 0
 fi
 
-# Copy the source from Claude Code's own record rather than guessing one.
 SOURCE="null"
 if ! jq -e --arg name "$NAME" '.extraKnownMarketplaces[$name].source' "$SETTINGS" >/dev/null 2>&1; then
   if [[ -f "$KNOWN" ]]; then
