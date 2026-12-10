@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.84.1] - 2026-12-10
+
+### Changed
+
+- The ticket sweep's `--require-acceptance` check now looks for a `## Verification steps` section, still accepting a legacy `## Acceptance` one. The horizontal rule and auto-generated line under the heading don't count as content. The flag and the `sweepRequireAcceptance` setting keep their names.
+
 ## [1.84.0] - 2026-12-10
 
 ### Added
