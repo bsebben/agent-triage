@@ -208,5 +208,6 @@ Integrations are consent-gated optional features that change state outside this 
 | Integration | What it does | Scripts |
 |-------------|---------------|---------|
 | Worktree indicator hook | Registers a Claude Code `PostToolUse` hook (`EnterWorktree`/`ExitWorktree`) so the worktree pill stays accurate when an agent enters a worktree mid-session | `bin/install-worktree-hook.sh` / `bin/uninstall-worktree-hook.sh` |
+| Plugin auto-update | Sets `autoUpdate` on the `agent-triage` marketplace so Claude Code keeps the plugin's skills current instead of leaving them at the commit they were installed from | `bin/install-plugin-autoupdate.sh` / `bin/uninstall-plugin-autoupdate.sh` |
 
 Removing an integration's effect is either toggling it off in Settings, or running its uninstall script directly — both do the same thing.

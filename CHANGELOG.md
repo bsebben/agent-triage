@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.79.0] - 2026-12-10
+
+### Added
+
+- A **Plugin auto-update** integration in Settings, which sets `autoUpdate` on the `agent-triage` marketplace so Claude Code keeps the plugin's skills current instead of leaving them at the commit they were installed from. Enabling it asks for confirmation first, and disabling it removes only that field.
+
 ## [1.78.1] - 2026-12-10
 
 ### Changed
