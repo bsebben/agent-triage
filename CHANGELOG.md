@@ -22,13 +22,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- PR Steward's status block now shows a `Needs manual retry` line with a short link to the build when a Buildkite check fails, says the steward can't retry it, and, when `BUILDKITE_API_TOKEN` is set, names jobs stuck in `waiting` behind the failure. The skill's "CI failures" step now surfaces that request instead of silently skipping the retry.
+- PR Steward's status block now shows a `Needs manual retry` line with a short link to the build when the steward judged a failing Buildkite build flaky, says the steward can't retry it, and, when `BUILDKITE_API_TOKEN` is set, names jobs stuck in `waiting` behind the failure. A build judged a real failure shows as being fixed, with no retry request, and one not yet analysed is shown as such. The steward records each verdict with the new `record-verdict.sh`, which expires entries after 24 hours, and the skill's "CI failures" step now surfaces the retry request instead of silently skipping it.
 
 ## [1.79.1] - 2026-12-10
 
 ### Changed
 
-- PR Steward's "Update from base" step now resolves conflicts with `Edit` and `npm version` instead of `git checkout --theirs`, so a version or changelog collision is fixed without a permission prompt, and notes which git calls need the sandbox off.
+- PR Steward's "Update from base" step now says which conflicts to resolve on its own (version lines, changelog entries, lockfiles, imports, independent additions) and which to stop and ask about (anything touching logic or behavior). It resolves with `Edit` and `npm version` instead of `git checkout --theirs`, so a version or changelog collision is fixed without a permission prompt, verifies the result against the base before pushing, and notes which git calls need the sandbox off.
 
 ## [1.79.0] - 2026-12-10
 

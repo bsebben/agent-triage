@@ -34,7 +34,7 @@ const CURL_STUB = `#!/bin/bash
 echo "$CURL_OUT"
 `;
 
-function runStatus({ checks = PASS, gates = "", merge = {}, threadNodes = [], rules, protection, policy, env = {}, curlOut } = {}) {
+function runStatus({ checks = PASS, gates = "", merge = {}, threadNodes = [], rules, protection, policy, env = {}, curlOut, verdicts } = {}) {
   const root = mkdtempSync(join(tmpdir(), "pr-steward-status-"));
   try {
     const skill = join(root, "skill");
@@ -49,11 +49,14 @@ function runStatus({ checks = PASS, gates = "", merge = {}, threadNodes = [], ru
     chmodSync(join(bin, "curl"), 0o755);
     const policyFile = join(root, "repo-policy.json");
     if (policy) writeFileSync(policyFile, JSON.stringify(policy));
+    const verdictsFile = join(root, "ci-verdicts.tsv");
+    if (verdicts) writeFileSync(verdictsFile, verdicts);
     const r = spawnSync(join(skill, "scripts/status.sh"), ["o/r", "1"], {
       env: {
         ...process.env,
         PATH: `${bin}:${process.env.PATH}`,
         PR_STEWARD_POLICY: policyFile,
+        PR_STEWARD_VERDICTS: verdictsFile,
         GH_CHECKS: checks,
         GH_THREADS: threads(...threadNodes),
         GH_AUTOMERGE: merge.automerge ?? "null",
@@ -138,35 +141,71 @@ describe("pr-steward status.sh", () => {
 
   describe("manual retry", () => {
     const BUILD = "https://buildkite.com/my-org/my-pipeline/builds/42";
-    const failed = (name, link) => JSON.stringify([{ name, bucket: "fail", link }]);
+    const DESC = "Build #42 failed (1 minute)";
+    const failed = (name, link, description = DESC) => JSON.stringify([{ name, bucket: "fail", link, description }]);
+    const now = () => Math.floor(Date.now() / 1000);
+    const verdict = (v, { url = BUILD, desc = DESC, at = now(), reason = "runner lost" } = {}) =>
+      `${url}\t${v}\t${desc}\t${at}\t${reason}\n`;
+    const checks = failed("buildkite/my-pipeline", BUILD);
 
-    it("asks for a manual retry with the build link when a Buildkite check fails", () => {
-      const r = runStatus({ checks: failed("buildkite/my-pipeline", BUILD) });
+    it("asks for a manual retry with the link and reason when the steward judged the build flaky", () => {
+      const r = runStatus({ checks, verdicts: verdict("flaky") });
       assert.match(r.stdout, new RegExp(`Needs manual retry\\s+${BUILD}`));
+      assert.match(r.stdout, /build #42 looks flaky: runner lost/);
       assert.match(r.stdout, /read-only Buildkite access and can't retry/);
       assert.match(r.stdout, /"Retry failures"/);
       assert.match(r.stdout, /BUILDKITE_API_TOKEN/);
     });
 
-    it("lists a build once when several failing checks share it", () => {
-      const checks = JSON.stringify([
-        { name: "a", bucket: "fail", link: BUILD },
-        { name: "b", bucket: "fail", link: BUILD },
-      ]);
+    it("shows a real failure as being fixed, with no retry request", () => {
+      const r = runStatus({ checks, verdicts: verdict("real", { reason: "render test fails" }) });
+      assert.doesNotMatch(r.stdout, /Needs manual retry/);
+      assert.match(r.stdout, new RegExp(`Failing build\\s+${BUILD}\\s+real failure, steward is fixing it: render test fails`));
+    });
+
+    it("makes no claim about a failure the steward hasn't analysed yet", () => {
       const r = runStatus({ checks });
+      assert.doesNotMatch(r.stdout, /Needs manual retry/);
+      assert.match(r.stdout, new RegExp(`Failing build\\s+${BUILD}\\s+not analysed yet`));
+    });
+
+    it("ignores a verdict once the build fails again with a different description", () => {
+      const r = runStatus({ checks: failed("buildkite/my-pipeline", BUILD, "Build #42 failed (3 minutes)"), verdicts: verdict("flaky") });
+      assert.doesNotMatch(r.stdout, /Needs manual retry/);
+      assert.match(r.stdout, /not analysed yet/);
+    });
+
+    it("ignores a verdict older than 24 hours", () => {
+      const r = runStatus({ checks, verdicts: verdict("flaky", { at: now() - 90000 }) });
+      assert.doesNotMatch(r.stdout, /Needs manual retry/);
+      assert.match(r.stdout, /not analysed yet/);
+    });
+
+    it("uses the latest verdict for a build", () => {
+      const r = runStatus({ checks, verdicts: verdict("flaky", { at: now() - 60 }) + verdict("real") });
+      assert.doesNotMatch(r.stdout, /Needs manual retry/);
+      assert.match(r.stdout, /real failure/);
+    });
+
+    it("lists a build once when several failing checks share it", () => {
+      const shared = JSON.stringify([
+        { name: "a", bucket: "fail", link: BUILD, description: DESC },
+        { name: "b", bucket: "fail", link: BUILD, description: DESC },
+      ]);
+      const r = runStatus({ checks: shared, verdicts: verdict("flaky") });
       assert.equal(r.stdout.split(BUILD).length - 1, 1);
     });
 
-    it("does not ask for a manual retry for a failure outside Buildkite", () => {
+    it("says nothing about a failure outside Buildkite", () => {
       const r = runStatus({ checks: failed("lint", "https://github.com/o/r/actions/runs/1/job/2") });
-      assert.doesNotMatch(r.stdout, /Needs manual retry/);
+      assert.doesNotMatch(r.stdout, /Needs manual retry|Failing build/);
     });
 
-    it("does not ask for a manual retry when nothing failed", () => {
-      assert.doesNotMatch(runStatus().stdout, /Needs manual retry/);
+    it("says nothing when nothing failed", () => {
+      assert.doesNotMatch(runStatus().stdout, /Needs manual retry|Failing build/);
     });
 
-    it("names jobs stuck in waiting when an API token is set", () => {
+    it("names jobs stuck in waiting for a flaky build when an API token is set", () => {
       const jobs = JSON.stringify({
         jobs: [
           { type: "script", state: "failed", name: "render-test" },
@@ -175,9 +214,70 @@ describe("pr-steward status.sh", () => {
           { type: "waiter", state: "passed" },
         ],
       });
-      const r = runStatus({ checks: failed("buildkite/my-pipeline", BUILD), env: { BUILDKITE_API_TOKEN: "t" }, curlOut: jobs });
+      const r = runStatus({ checks, verdicts: verdict("flaky"), env: { BUILDKITE_API_TOKEN: "t" }, curlOut: jobs });
       assert.match(r.stdout, /Stuck in waiting\s+build #42: render, deploy-preview/);
       assert.doesNotMatch(r.stdout, /BUILDKITE_API_TOKEN/);
+    });
+  });
+
+  describe("record-verdict.sh", () => {
+    const BUILD = "https://buildkite.com/my-org/my-pipeline/builds/42";
+    const DESC = "Build #42 failed (1 minute)";
+    const CHECKS = JSON.stringify([{ name: "buildkite/my-pipeline", bucket: "fail", link: BUILD, description: DESC }]);
+
+    function runRecord(args, { existing = "" } = {}) {
+      const root = mkdtempSync(join(tmpdir(), "pr-steward-record-"));
+      try {
+        const bin = join(root, "bin");
+        mkdirSync(bin);
+        writeFileSync(join(bin, "gh"), GH_STUB);
+        chmodSync(join(bin, "gh"), 0o755);
+        const file = join(root, "ci-verdicts.tsv");
+        if (existing) writeFileSync(file, existing);
+        const r = spawnSync(join(SKILL, "scripts/record-verdict.sh"), args, {
+          env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, PR_STEWARD_VERDICTS: file, GH_CHECKS: CHECKS },
+          encoding: "utf-8",
+          timeout: 15000,
+        });
+        let contents = "";
+        try {
+          contents = readFileSync(file, "utf-8");
+        } catch {}
+        return { ...r, contents };
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    }
+
+    it("records the verdict with the check's description as the fingerprint", () => {
+      const r = runRecord(["o/r", "1", BUILD, "flaky", "runner", "lost"]);
+      assert.equal(r.status, 0);
+      const [url, verdict, desc, at, reason] = r.contents.trim().split("\t");
+      assert.deepEqual([url, verdict, desc, reason], [BUILD, "flaky", DESC, "runner lost"]);
+      assert.ok(Math.abs(Number(at) - Date.now() / 1000) < 60);
+    });
+
+    it("drops entries older than 24 hours when it writes", () => {
+      const old = `https://buildkite.com/x/y/builds/1\tflaky\td\t${Math.floor(Date.now() / 1000) - 90000}\told\n`;
+      const fresh = `https://buildkite.com/x/y/builds/2\treal\td\t${Math.floor(Date.now() / 1000) - 60}\tfresh\n`;
+      const r = runRecord(["o/r", "1", BUILD, "real", "why"], { existing: old + fresh });
+      assert.doesNotMatch(r.contents, /builds\/1\t/);
+      assert.match(r.contents, /builds\/2\t/);
+      assert.match(r.contents, /builds\/42\t/);
+    });
+
+    it("prunes expired entries on request", () => {
+      const old = `https://buildkite.com/x/y/builds/1\tflaky\td\t${Math.floor(Date.now() / 1000) - 90000}\told\n`;
+      const r = runRecord(["prune"], { existing: old });
+      assert.equal(r.status, 0);
+      assert.equal(r.contents, "");
+    });
+
+    it("rejects an unknown verdict and a build no check links to", () => {
+      assert.notEqual(runRecord(["o/r", "1", BUILD, "maybe"]).status, 0);
+      const other = runRecord(["o/r", "1", "https://buildkite.com/x/y/builds/9", "flaky"]);
+      assert.notEqual(other.status, 0);
+      assert.equal(other.contents, "");
     });
   });
 
