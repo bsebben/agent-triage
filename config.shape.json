@@ -1,5 +1,5 @@
 {
-  "configVersion": 4,
+  "configVersion": 5,
   "keys": {
     "cmux.binary": {
       "type": "string",
@@ -101,6 +101,9 @@
     "tabs.tickets.sweepProject": {
       "type": "string",
       "nullable": true
+    },
+    "tabs.tickets.sweepRequireAcceptance": {
+      "type": "boolean"
     }
   }
 }

@@ -13,6 +13,7 @@ All optional; ask once for anything missing and a default doesn't fit.
 
 - `--project <KEY>` — Jira project to sweep. Ask if the session has no obvious default.
 - `--in-progress`, `--in-review`, `--merged` — status names for "being worked", "PR up for review" and "PR merged". Defaults: `In Progress`, `In Review`, and `Done`. Many teams use a QA or acceptance status after merge instead of `Done`, so confirm the merged status the first time.
+- `--require-acceptance` — opt-in gate: a ticket only moves to the merged status when its description has an `## Acceptance` section telling a reviewer how to verify the change. Off by default; in the interactive flow, ask once alongside the merged-status confirmation. It applies to whichever status `--merged` names, so it works for `Done` and for a QA or acceptance status alike.
 - `--label <name>` — a label to add to the tickets that move, or to a list of tickets I name.
 - `--tickets <KEY,KEY,...>` — sweep only these instead of everything assigned to me.
 - `--mode preview|apply` — non-interactive runs for a caller that shows the result to me and asks there. Omitted means the interactive flow below. See [Non-interactive modes](#non-interactive-modes).
@@ -20,7 +21,7 @@ All optional; ask once for anything missing and a default doesn't fit.
 
 ## 1. Collect tickets
 
-Search Jira with the available Jira tools, for tickets assigned to me that aren't in a done state. Request only `summary`, `status`, `assignee`, `labels` and `parent`; the default field set is large.
+Search Jira with the available Jira tools, for tickets assigned to me that aren't in a done state. Request only `summary`, `status`, `assignee`, `labels` and `parent`, plus `description` when `--require-acceptance` is on; the default field set is large.
 
 Results are paged. Keep following the next-page token until the response says it is the last page, or tickets are silently missed.
 
@@ -45,13 +46,17 @@ A draft PR never counts as "in review". Never take a PR out of draft, and never 
 
 If a ticket has several PRs, it moves to the merged status only when none of them is still open.
 
+## 3b. Check acceptance guidance
+
+Only with `--require-acceptance`. For each proposed move to the merged status, read the ticket's description. The ticket passes when it has an `## Acceptance` heading with at least one non-blank line beneath it before the next heading. Otherwise remove it from the moves and list it as blocked, with a note that its guidance is missing and `/flow-dev --acceptance <KEY>` writes it. Never draft or write the guidance here, and never move a blocked ticket. Moves to any other status (such as In Review) are not gated.
+
 ## 4. Check parents
 
 For each story or task I'm about to move to the merged status, or that already sits in it, read its `subtasks` and report any that are in neither the merged status nor a done state. Moving the parent is still my call; say which subtasks are behind. This only covers sub-tasks, not child issues linked another way (epic or parent links).
 
 ## 5. Present, then confirm
 
-Show one table per proposed move with the ticket key, its link, the PR it was matched to, and its current status. Put the mismatches and unmatched PRs in a separate short list. Then ask which moves to apply. Don't write anything before I answer.
+Show one table per proposed move with the ticket key, its link, every PR matched to it, and its current status. Add a short note to a move when its PRs don't obviously deliver what the ticket's summary asks for (a related prerequisite, one of several PRs, a revert). A key match shows a PR is related, not that the ticket is done. Put the blocked tickets, mismatches and unmatched PRs in separate short lists. Then ask which moves to apply. Don't write anything before I answer.
 
 ## 6. Apply
 
@@ -77,18 +82,19 @@ With `--mode`, nobody is available to answer questions: never ask, and end the r
 
 ### `--mode preview`
 
-Run steps 1 to 4 and write nothing: no transitions, no label edits. Use the default status names when none are passed.
+Run steps 1 to 4 (including 3b when `--require-acceptance` is passed) and write nothing: no transitions, no label edits. Use the default status names when none are passed.
 
 ```json
 {
-  "moves": [{ "key": "ABC-1", "summary": "...", "url": "https://...", "from": "In Progress", "to": "In Review", "pr": { "number": 12, "url": "https://..." } }],
+  "moves": [{ "key": "ABC-1", "summary": "...", "url": "https://...", "from": "In Progress", "to": "In Review", "pr": { "number": 12, "url": "https://..." }, "prs": [{ "number": 12, "url": "https://..." }], "note": "optional: why the PRs may not fully deliver the ticket" }],
+  "blocked": [{ "key": "ABC-5", "summary": "...", "url": "https://...", "note": "No ## Acceptance section; run /flow-dev --acceptance ABC-5" }],
   "mismatches": [{ "key": "ABC-2", "note": "In Progress but its only PR is a draft" }],
   "unmatchedPrs": [{ "url": "https://...", "title": "..." }],
   "parentWarnings": [{ "key": "ABC-3", "behind": [{ "key": "ABC-4", "status": "In Progress" }] }]
 }
 ```
 
-Use empty arrays for anything that doesn't apply. `to` is the status the move would end in.
+Use empty arrays for anything that doesn't apply. `to` is the status the move would end in. `prs` and `note` on a move are optional; `pr` stays the primary PR.
 
 ### `--mode apply`
 

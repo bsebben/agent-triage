@@ -8,19 +8,28 @@ function sweepLink(url, label) {
 }
 
 function renderSweepMove(move) {
-  const pr = move.pr?.url ? ` <span class="sweep-pr">${sweepLink(move.pr.url, `#${move.pr.number ?? "PR"}`)}</span>` : "";
+  const prs = Array.isArray(move.prs) && move.prs.length ? move.prs : move.pr ? [move.pr] : [];
+  const pr = prs
+    .filter((p) => p?.url)
+    .map((p) => ` <span class="sweep-pr">${sweepLink(p.url, `#${p.number ?? "PR"}`)}</span>`)
+    .join("");
+  const note = move.note ? `<span class="sweep-move-note">${escapeHtml(move.note)}</span>` : "";
   return `
     <label class="sweep-move">
       <input type="checkbox" checked data-key="${escapeHtml(move.key)}" data-to="${escapeHtml(move.to)}">
       <span class="sweep-move-main">
         <strong>${sweepLink(move.url, move.key)}</strong> ${escapeHtml(move.summary || "")}${pr}
         <span class="sweep-move-status">${escapeHtml(move.from || "?")} &rarr; ${escapeHtml(move.to)}</span>
+        ${note}
       </span>
     </label>`;
 }
 
 function renderSweepNotes(preview) {
   const sections = [];
+  if (preview.blocked.length) {
+    sections.push(["Needs acceptance guidance", preview.blocked.map((b) => `<li><strong>${sweepLink(b.url, b.key)}</strong> ${escapeHtml(b.summary || "")} ${escapeHtml(b.note || "")}</li>`)]);
+  }
   if (preview.mismatches.length) {
     sections.push(["Needs a look", preview.mismatches.map((m) => `<li><strong>${escapeHtml(m.key)}</strong> ${escapeHtml(m.note || "")}</li>`)]);
   }

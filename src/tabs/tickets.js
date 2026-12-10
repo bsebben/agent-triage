@@ -34,6 +34,7 @@ export const defaults = {
   sweepProject: null,
   sweepMergedStatus: "Done",
   sweepLabel: null,
+  sweepRequireAcceptance: false,
   runlayerUrl: null,
   runlayerUserApiKey: null,
 };

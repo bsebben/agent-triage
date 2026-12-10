@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.79.0] - 2026-12-10
+
+### Added
+
+- `tabs.tickets.sweepRequireAcceptance` (default `false`, config migration to configVersion 5). When on, the ticket sweep only moves a ticket to the merged status if its description has a non-empty `## Acceptance` section. Tickets without one appear under "Needs acceptance guidance" and are not moved. The gate follows `sweepMergedStatus`, so it works for `Done` as well as a QA or acceptance status.
+- Sweep moves now list every PR matched to the ticket and can carry a note when the PRs may not fully deliver it.
+
 ## [1.78.1] - 2026-12-10
 
 ### Changed
