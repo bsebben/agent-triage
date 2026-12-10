@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.86.0] - 2026-12-10
+
+### Added
+
+- A "Suggest a stack" action in the PR drawer for Reviews PRs that target a non-default branch without being in a stack. It shows the comment text, asks for confirmation, then posts it with `gh`. The text comes from the new `tabs.pulls.offBaseComment` setting (or `OFF_BASE_COMMENT`); the action stays hidden until one is set.
+
 ## [1.85.0] - 2026-12-10
 
 ### Changed

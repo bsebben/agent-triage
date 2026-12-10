@@ -1,5 +1,5 @@
 {
-  "configVersion": 5,
+  "configVersion": 6,
   "keys": {
     "cmux.binary": {
       "type": "string",
@@ -46,6 +46,10 @@
     },
     "tabs.pulls.enabled": {
       "type": "boolean"
+    },
+    "tabs.pulls.offBaseComment": {
+      "type": "string",
+      "nullable": true
     },
     "tabs.pulls.orgFilter": {
       "type": "string",

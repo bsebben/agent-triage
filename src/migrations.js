@@ -82,6 +82,19 @@ export const migrations = [
       };
     },
   },
+  {
+    version: 6,
+    describe: "add tabs.pulls.offBaseComment (null)",
+    migrate(cfg) {
+      return {
+        ...cfg,
+        tabs: {
+          ...cfg.tabs,
+          pulls: { offBaseComment: null, ...cfg.tabs?.pulls },
+        },
+      };
+    },
+  },
 ];
 
 export const CURRENT_CONFIG_VERSION = migrations.length;

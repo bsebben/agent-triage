@@ -73,6 +73,7 @@ Each tab module defines its own defaults. See the `defaults` export in each `src
 | `orgFilter` | string | `null` | GitHub org to filter PRs by. `null` shows every org |
 | `deployStatus` | boolean | `true` | Show deploy-status dots on merged PRs. Inert unless a deploy-status API URL is set |
 | `deployStatusUrl` | string | `null` | Base URL of the deploy-status API backing those dots, or set `DEPLOY_STATUS_API_URL`. `null` disables the feature |
+| `offBaseComment` | string | `null` | Comment text for the "Suggest a stack" drawer action, or set `OFF_BASE_COMMENT`. The action appears on Reviews PRs that target a non-default branch without being in a stack, and asks for confirmation before posting. `null` hides it |
 
 #### Nav badge
 

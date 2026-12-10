@@ -40,6 +40,16 @@ const prActions = [
       `Never merge the PR and never mark it ready for review.`,
   },
   {
+    id: "offBaseComment",
+    label: "Suggest a stack",
+    onlyBuckets: ["assigned", "reviewed"],
+    when: (pr, ctx) => Boolean(pr?.offBase && ctx?.offBaseComment),
+    // Posts directly through the server instead of starting a Claude session; the drawer
+    // confirms first, showing the configured text.
+    post: { endpoint: "pulls/off-base-comment", confirmText: (ctx) => ctx.offBaseComment },
+    description: "Comments on this PR suggesting a GitHub stack, since it targets a branch other than the default.",
+  },
+  {
     id: "taskPr",
     label: "Update PR description",
     prompt: (pr) =>
@@ -51,8 +61,10 @@ const prActions = [
 ];
 
 // `onlyBuckets` limits an action to PRs found in those pulls buckets (mine/assigned/reviewed/merged).
-function isActionAvailable(action, bucket) {
-  return !action.onlyBuckets || action.onlyBuckets.includes(bucket);
+// `when(item, ctx)` further gates it on the item itself and the tab's resolved config.
+function isActionAvailable(action, bucket, item, ctx) {
+  if (action.onlyBuckets && !action.onlyBuckets.includes(bucket)) return false;
+  return !action.when || Boolean(action.when(item, ctx));
 }
 
 const ticketActions = [

@@ -23,6 +23,7 @@ import { refreshSession, refreshAll, refreshingIds } from "./refresh.js";
 import { startHeartbeat } from "./heartbeat.js";
 import { generateTitle } from "./workspace-title.js";
 import { createSweepJob } from "./ticket-sweep.js";
+import { postOffBaseComment, resolveOffBaseComment } from "./pr-comment.js";
 import loops from "./tabs/loops.js";
 import pulls from "./tabs/pulls.js";
 import tickets from "./tabs/tickets.js";
@@ -345,6 +346,16 @@ const server = createServer(async (req, res) => {
       if (!SKILLS.some((s) => s.id === id)) return jsonResponse(res, { ok: false, error: `Unknown skill: ${id}` }, 404);
       const result = await installSkill(id);
       return jsonResponse(res, { ...result, installed: (await skillStatus(id)) === "installed" });
+    }
+
+    if (req.url === "/api/pulls/off-base-comment" && req.method === "POST") {
+      const { url } = await readBody(req);
+      const result = await postOffBaseComment({
+        url,
+        data: pulls.data,
+        comment: resolveOffBaseComment(config.tabs.pulls),
+      });
+      return jsonResponse(res, result.ok ? { ok: true } : { ok: false, error: result.error }, result.status);
     }
 
     if (req.url === "/api/ticket-sweep" && req.method === "GET") {
