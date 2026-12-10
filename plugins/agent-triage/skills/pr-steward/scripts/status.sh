@@ -179,15 +179,15 @@ if [ -n "$deadline" ]; then
 fi
 
 echo "$header"
-printf '%-14s %s\n' "Auto-merge" "$auto"
-printf '%-14s %s\n' "Up to date" "$uptodate"
-printf '%-14s %s\n' "CI" "$ci"
-printf '%-14s %s\n' "Approval" "$decision"
-printf '%-14s %s\n' "Threads" "$human_open open human (via approval), $bot_blocking Blocker/Major bot, $bot_unclassified unlabeled bot, $bot_minor Minor bot"
+printf '%-16s %s\n' "Auto-merge" "$auto"
+printf '%-16s %s\n' "Up to date" "$uptodate"
+printf '%-16s %s\n' "CI" "$ci"
+printf '%-16s %s\n' "Approval" "$decision"
+printf '%-16s %s\n' "Threads" "$human_open open human (via approval), $bot_blocking Blocker/Major bot, $bot_unclassified unlabeled bot, $bot_minor Minor bot"
 
 if [ ${#todo[@]} -gt 0 ]; then
-  printf '%-14s %s\n' "Left to do" "$(join "${todo[@]}")"
-  [ ${#waiting[@]} -gt 0 ] && printf '%-14s %s\n' "Waiting on you" "$(join "${waiting[@]}")"
+  printf '%-16s %s\n' "Left to do" "$(join "${todo[@]}")"
+  [ ${#waiting[@]} -gt 0 ] && printf '%-16s %s\n' "Waiting on you" "$(join "${waiting[@]}")"
 else
   echo
   echo "============================================"
