@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# usage: watch.sh <owner/repo> <pr> <deadline-epoch> [interval-seconds]
+# usage: watch.sh <owner/repo> <pr> <deadline-epoch> [interval-seconds] [gates-file]
 # One stdout line per change on the PR, for the Monitor tool. Exits on merge, close or deadline.
 set -u
 
@@ -9,7 +9,7 @@ deadline=$3
 interval=${4:-60}
 
 here="$(cd "$(dirname "$0")/.." && pwd)"
-gates_file="${PR_STEWARD_GATES:-$here/gates.txt}"
+gates_file="${5:-${PR_STEWARD_GATES:-$here/gates.txt}}"
 dir="${TMPDIR:-/tmp}/pr-steward/${repo//\//-}-$pr"
 mkdir -p "$dir"
 touch "$dir/checks" "$dir/comments" "$dir/status" "$dir/automerge"
