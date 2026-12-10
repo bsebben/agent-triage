@@ -17,6 +17,7 @@ import {
   settleReviewResults,
   splitReviewGroups,
   reviewRequestState,
+  stackInfo,
   deployStateIsTracked,
   shouldShowDeployDots,
   collectSearchPages,
@@ -1061,5 +1062,30 @@ describe("isMergeable", () => {
     assert.equal(isMergeable({ mergeStateStatus: "CLEAN", isDraft: true }), false);
     assert.equal(isMergeable({ mergeStateStatus: "CLEAN", isInMergeQueue: true }), false);
     assert.equal(isMergeable({ mergeStateStatus: "CLEAN", mergedAt: "2026-10-01T00:00:00Z" }), false);
+  });
+});
+
+describe("stackInfo", () => {
+  const repo = { defaultBranchRef: { name: "main" } };
+
+  it("reports the slot and size of a PR in a native stack", () => {
+    const info = stackInfo({ baseRefName: "feature-a", repository: repo, stackEntry: { position: 2 }, stack: { size: 4 } });
+    assert.deepEqual(info, { stack: { position: 2, size: 4 }, offBase: null });
+  });
+
+  it("does not flag a stacked PR for targeting a non-default base", () => {
+    assert.equal(stackInfo({ baseRefName: "feature-a", repository: repo, stackEntry: { position: 2 } }).offBase, null);
+  });
+
+  it("flags an unstacked PR whose base is not the default branch", () => {
+    assert.deepEqual(stackInfo({ baseRefName: "feature-a", repository: repo }), { stack: null, offBase: "feature-a" });
+  });
+
+  it("is plain for an unstacked PR targeting the default branch", () => {
+    assert.deepEqual(stackInfo({ baseRefName: "main", repository: repo }), { stack: null, offBase: null });
+  });
+
+  it("never flags a PR when the default branch is unknown", () => {
+    assert.deepEqual(stackInfo({ baseRefName: "feature-a", repository: {} }), { stack: null, offBase: null });
   });
 });

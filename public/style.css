@@ -1077,6 +1077,10 @@ body.shift-held .row-workspace-link.closable .pill-label-dangerous { display: in
   border-style: dashed;
 }
 
+.pull-stack-slot { font-variant-numeric: tabular-nums; }
+.pull-stack-off { border-color: color-mix(in srgb, var(--clr-permission) 55%, transparent); }
+.pull-stack-off .pull-ci-label { color: var(--clr-permission); }
+
 .pull-rev-ind { display: inline-flex; align-items: center; gap: 2px; font-variant-numeric: tabular-nums; }
 .pull-rev-comments { color: var(--clr-question); }
 .pull-rev-unknown { color: var(--text-dim); }

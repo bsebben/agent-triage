@@ -67,11 +67,14 @@ query($q: String!, $n: Int!, $after: String) {
         createdAt
         mergedAt
         headRefName
+        baseRefName
+        stackEntry { position }
+        stack { size }
         reviewDecision
         mergeStateStatus
         mergeCommit { oid }
         author { login }
-        repository { nameWithOwner }
+        repository { nameWithOwner defaultBranchRef { name } }
         timelineItems(itemTypes: [READY_FOR_REVIEW_EVENT], last: 1) {
           nodes { ... on ReadyForReviewEvent { createdAt } }
         }
@@ -563,6 +566,7 @@ function summarize(node) {
     number: node.number,
     title: node.title,
     branch: node.headRefName,
+    ...stackInfo(node),
     url: node.url,
     createdAt: node.createdAt,
     readyForReviewAt: node.timelineItems?.nodes?.[0]?.createdAt || null,
@@ -577,6 +581,21 @@ function summarize(node) {
     reviewers: summarizeReviewers(node, { viewerLogin }),
     ...reviewRequestState(node, viewerLogin),
   };
+}
+
+// `stack` is the PR's slot in a native GitHub stack. `offBase` is the base branch of a PR
+// that targets something other than the repo's default branch without being in a stack, so
+// it reads as a branch someone stacked by hand and should either be stacked properly or
+// retargeted. Missing default-branch data never flags a PR.
+export function stackInfo(node) {
+  const position = node.stackEntry?.position;
+  if (Number.isInteger(position)) {
+    return { stack: { position, size: node.stack?.size ?? null }, offBase: null };
+  }
+  const base = node.baseRefName;
+  const defaultBranch = node.repository?.defaultBranchRef?.name;
+  const offBase = base && defaultBranch && base !== defaultBranch ? base : null;
+  return { stack: null, offBase };
 }
 
 // Whether the PR itself still lists the viewer as a requested reviewer (a team request
