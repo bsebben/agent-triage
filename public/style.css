@@ -1126,6 +1126,7 @@ body.shift-held .row-workspace-link.closable .pill-label-dangerous { display: in
 }
 
 .pull-deploy { white-space: nowrap; width: 1px; padding: 6px 4px; text-align: center; }
+.pull-merged-age { margin-right: 6px; font-size: 11px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
 
 .deploy-dots {
   display: inline-flex;
