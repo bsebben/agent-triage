@@ -479,6 +479,14 @@ function reviewsCell(pr, subTab) {
   return `<td class="pull-reviews"><span class="pull-pills">${yours}${stackPill(pr)}${reviewerGroupsHtml(pr.reviewers)}${ciCell(pr.ci)}</span></td>`;
 }
 
+function mergedAge(mergedAt, now = Date.now()) {
+  if (!mergedAt) return "";
+  const days = Math.floor((now - new Date(mergedAt).getTime()) / (24 * 60 * 60 * 1000));
+  const label = days < 1 ? "<1d" : `${days}d`;
+  const title = days < 1 ? "Merged today" : `Merged ${days} day${days === 1 ? "" : "s"} ago`;
+  return `<span class="pull-merged-age" title="${title}">${escapeHtml(label)}</span>`;
+}
+
 function renderPullRow(pr, showAuthor, repo, subTab, slaDays) {
   const atLimit = isAtWorkspaceLimit();
   const actionBtn = atLimit
@@ -486,7 +494,7 @@ function renderPullRow(pr, showAuthor, repo, subTab, slaDays) {
     : `<button class="agent-btn" title="Actions" data-pr-url="${escapeHtml(pr.url)}" onclick="event.stopPropagation(); openActionDrawerFromBtn(this)">${claudeIcon()}</button>`;
   const leadingCell = subTab === "merged" ? "" : statusCell(pr);
   const statusCells = subTab === "merged"
-    ? `<td class="pull-deploy">${deployDots(pr.deploy, pr.repoTracked, pr.deployLinks)}</td>`
+    ? `<td class="pull-deploy">${mergedAge(pr.mergedAt)}${deployDots(pr.deploy, pr.repoTracked, pr.deployLinks)}</td>`
     : `<td class="pull-num">#${pr.number}</td>
     ${reviewsCell(pr, subTab)}`;
   const level = slaLevel(pr, slaDays);

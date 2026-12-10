@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.84.0] - 2026-12-10
+
+### Added
+
+- Merged pull requests show a short days-since-merge indicator (`3d`, or `<1d` for same-day merges) next to the deploy dots, with the full wording on hover.
+
 ## [1.83.0] - 2026-12-10
 
 ### Added
