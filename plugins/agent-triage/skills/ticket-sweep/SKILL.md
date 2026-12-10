@@ -13,7 +13,7 @@ All optional; ask once for anything missing and a default doesn't fit.
 
 - `--project <KEY>` — Jira project to sweep. Ask if the session has no obvious default.
 - `--in-progress`, `--in-review`, `--merged` — status names for "being worked", "PR up for review" and "PR merged". Defaults: `In Progress`, `In Review`, and `Done`. Many teams use a QA or acceptance status after merge instead of `Done`, so confirm the merged status the first time.
-- `--require-acceptance` — opt-in gate: a ticket only moves to the merged status when its description has an `## Acceptance` section telling a reviewer how to verify the change. Off by default; in the interactive flow, ask once alongside the merged-status confirmation. It applies to whichever status `--merged` names, so it works for `Done` and for a QA or acceptance status alike.
+- `--require-acceptance` — opt-in gate: a ticket only moves to the merged status when its description has a `## Verification steps` section (or a legacy `## Acceptance` one) telling a reviewer how to verify the change. Off by default; in the interactive flow, ask once alongside the merged-status confirmation. It applies to whichever status `--merged` names, so it works for `Done` and for a QA or acceptance status alike.
 - `--label <name>` — a label to add to the tickets that move, or to a list of tickets I name.
 - `--tickets <KEY,KEY,...>` — sweep only these instead of everything assigned to me.
 - `--mode preview|apply` — non-interactive runs for a caller that shows the result to me and asks there. Omitted means the interactive flow below. See [Non-interactive modes](#non-interactive-modes).
@@ -48,7 +48,7 @@ If a ticket has several PRs, it moves to the merged status only when none of the
 
 ## 3b. Check acceptance guidance
 
-Only with `--require-acceptance`. For each proposed move to the merged status, read the ticket's description. The ticket passes when it has an `## Acceptance` heading with at least one non-blank line beneath it before the next heading. Otherwise remove it from the moves and list it as blocked, with a note that its guidance is missing and `/flow-dev --acceptance <KEY>` writes it. Never draft or write the guidance here, and never move a blocked ticket. Moves to any other status (such as In Review) are not gated.
+Only with `--require-acceptance`. For each proposed move to the merged status, read the ticket's description. The ticket passes when it has a `## Verification steps` heading (case-insensitive) with at least one content line beneath it before the next heading. A legacy `## Acceptance` heading passes the same way, so tickets written before the rename still count. The horizontal rule (`---`) above the heading and the italic auto-generated line directly under it (for example `_This section was automatically generated after the work was done, to help with acceptance._`) are boilerplate: they do not count as content, so the section needs at least one other non-blank line, such as a numbered step. Otherwise remove it from the moves and list it as blocked, with a note that its guidance is missing and `/flow-dev --acceptance <KEY>` writes it. Never draft or write the guidance here, and never move a blocked ticket. Moves to any other status (such as In Review) are not gated.
 
 ## 4. Check parents
 
@@ -87,7 +87,7 @@ Run steps 1 to 4 (including 3b when `--require-acceptance` is passed) and write 
 ```json
 {
   "moves": [{ "key": "ABC-1", "summary": "...", "url": "https://...", "from": "In Progress", "to": "In Review", "pr": { "number": 12, "url": "https://..." }, "prs": [{ "number": 12, "url": "https://..." }], "note": "optional: why the PRs may not fully deliver the ticket" }],
-  "blocked": [{ "key": "ABC-5", "summary": "...", "url": "https://...", "note": "No ## Acceptance section; run /flow-dev --acceptance ABC-5" }],
+  "blocked": [{ "key": "ABC-5", "summary": "...", "url": "https://...", "note": "No ## Verification steps section; run /flow-dev --acceptance ABC-5" }],
   "mismatches": [{ "key": "ABC-2", "note": "In Progress but its only PR is a draft" }],
   "unmatchedPrs": [{ "url": "https://...", "title": "..." }],
   "parentWarnings": [{ "key": "ABC-3", "behind": [{ "key": "ABC-4", "status": "In Progress" }] }]
