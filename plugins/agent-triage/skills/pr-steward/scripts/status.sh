@@ -12,6 +12,7 @@ stdout_is_tty=0
 here="$(cd "$(dirname "$0")/.." && pwd)"
 gates_file="${PR_STEWARD_GATES:-$here/gates.txt}"
 policy_file="${PR_STEWARD_POLICY:-${CLAUDE_PLUGIN_DATA:+$CLAUDE_PLUGIN_DATA/repo-policy.json}}"
+verdicts_file="${PR_STEWARD_VERDICTS:-${CLAUDE_PLUGIN_DATA:+$CLAUDE_PLUGIN_DATA/ci-verdicts.tsv}}"
 blocking_re="${PR_STEWARD_BLOCKING_RE:-\\b(blocker|major|critical)\\b}"
 minor_re="${PR_STEWARD_MINOR_RE:-\\b(minor|nit|nitpick|suggestion)\\b}"
 
@@ -68,6 +69,14 @@ require_up_to_date() {
   case "$value" in true | false) echo "$value" ;; *) echo unknown ;; esac
 }
 
+# Latest steward verdict for a build as "verdict<TAB>reason". It only counts while the check's
+# description still matches (a retry that fails again changes it) and is under 24h old.
+build_verdict() {
+  [ -r "${verdicts_file:-}" ] || return 0
+  awk -F'\t' -v u="$1" -v d="$2" -v now="$(date +%s)" \
+    '$1 == u && $3 == d && now - $4 < 86400 { v = $2; r = $5 } END { if (v != "") print v "\t" r }' "$verdicts_file"
+}
+
 hyperlink() {
   if [ "$stdout_is_tty" = 1 ]; then printf '\e]8;;%s\e\\%s\e]8;;\e\\' "$1" "$2"; else printf '%s' "$1"; fi
 }
@@ -110,12 +119,14 @@ behind_idle=0
 [ "$behind" = 1 ] && [ "$auto" = off ] && [ "$required" = true ] && behind_idle=1
 
 # gh exits non-zero while checks fail or are pending, yet still prints the JSON.
-checks=$(gh pr checks "$pr" -R "$repo" --json name,bucket,link 2>/dev/null)
+checks=$(gh pr checks "$pr" -R "$repo" --json name,bucket,link,description 2>/dev/null)
 [ -n "$checks" ] || checks='[]'
 passing=0 running=0 gates=0
 failing_names=()
 failing_links=()
-while IFS=$'\t' read -r name bucket link; do
+failing_descs=()
+# Unit separator, not tab: tab is IFS whitespace, so an empty link would shift the fields.
+while IFS=$'\x1f' read -r name bucket link desc; do
   [ -n "$name" ] || continue
   case "$bucket" in
     pass | skipping) passing=$((passing + 1)) ;;
@@ -123,23 +134,34 @@ while IFS=$'\t' read -r name bucket link; do
       if is_listed_gate "$name"; then gates=$((gates + 1)); else running=$((running + 1)); fi
       ;;
     fail | cancel)
-      if is_listed_gate "$name"; then gates=$((gates + 1)); else failing_names+=("$name"); failing_links+=("$link"); fi
+      if is_listed_gate "$name"; then gates=$((gates + 1)); else failing_names+=("$name"); failing_links+=("$link"); failing_descs+=("$desc"); fi
       ;;
   esac
-done < <(jq -r '.[] | [.name, .bucket, (.link // "")] | @tsv' <<<"$checks")
+done < <(jq -r '.[] | [.name, .bucket, (.link // ""), (.description // "")] | join("\u001f")' <<<"$checks")
 failing=${#failing_names[@]}
 
-# The steward's Buildkite access is read-only, so a failed build can only be retried by hand.
-retry_labels=()
-retry_urls=()
-retry_stuck=()
+# The steward's Buildkite access is read-only, so a flaky build can only be retried by hand.
+# Whether a failure is flaky or real is the steward's call, recorded by record-verdict.sh.
+retry_labels=() retry_urls=() retry_reasons=() retry_stuck=()
+real_labels=() real_urls=() real_reasons=()
+unk_labels=() unk_urls=()
+seen_builds=" "
 buildkite_re='^https://buildkite\.com/([^/]+)/([^/]+)/builds/([0-9]+)'
-for link in ${failing_links[@]+"${failing_links[@]}"}; do
-  [[ "$link" =~ $buildkite_re ]] || continue
-  case " ${retry_urls[*]:-} " in *" ${BASH_REMATCH[0]} "*) continue ;; esac
-  retry_urls+=("${BASH_REMATCH[0]}")
-  retry_labels+=("build #${BASH_REMATCH[3]}")
-  retry_stuck+=("$(stuck_jobs "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}")")
+for ((i = 0; i < ${#failing_links[@]}; i++)); do
+  [[ "${failing_links[$i]}" =~ $buildkite_re ]] || continue
+  url=${BASH_REMATCH[0]} label="build #${BASH_REMATCH[3]}"
+  case "$seen_builds" in *" $url "*) continue ;; esac
+  seen_builds+="$url "
+  verdict=$(build_verdict "$url" "${failing_descs[$i]}")
+  reason=${verdict#*$'\t'}
+  case "${verdict%%$'\t'*}" in
+    flaky)
+      retry_urls+=("$url") retry_labels+=("$label") retry_reasons+=("$reason")
+      retry_stuck+=("$(stuck_jobs "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}")")
+      ;;
+    real) real_urls+=("$url") real_labels+=("$label") real_reasons+=("$reason") ;;
+    *) unk_urls+=("$url") unk_labels+=("$label") ;;
+  esac
 done
 
 owner=${repo%%/*}
@@ -264,7 +286,10 @@ if [ ${#todo[@]} -gt 0 ]; then
     links=""
     for i in "${!retry_urls[@]}"; do links+="$(hyperlink "${retry_urls[$i]}" "${retry_labels[$i]}")  "; done
     printf '%-19s %s\n' "Needs manual retry" "${links%  }"
-    printf '%-19s %s\n' "" "Steward has read-only Buildkite access and can't retry. Press \"Retry failures\" if the log shows no cause tied to this PR."
+    for i in "${!retry_urls[@]}"; do
+      [ -n "${retry_reasons[$i]}" ] && printf '%-19s %s\n' "" "${retry_labels[$i]} looks flaky: ${retry_reasons[$i]}"
+    done
+    printf '%-19s %s\n' "" "Steward has read-only Buildkite access and can't retry. Press \"Retry failures\"."
     for i in "${!retry_urls[@]}"; do
       if [ -n "${retry_stuck[$i]}" ]; then
         printf '%-19s %s\n' "Stuck in waiting" "${retry_labels[$i]}: ${retry_stuck[$i]}"
@@ -272,6 +297,12 @@ if [ ${#todo[@]} -gt 0 ]; then
     done
     [ -z "${BUILDKITE_API_TOKEN:-}" ] && printf '%-19s %s\n' "" "Jobs downstream of the failure may be stuck in waiting; open the build to check (set BUILDKITE_API_TOKEN to have them named here)."
   fi
+  for i in "${!real_urls[@]}"; do
+    printf '%-19s %s\n' "Failing build" "$(hyperlink "${real_urls[$i]}" "${real_labels[$i]}")  real failure, steward is fixing it${real_reasons[$i]:+: ${real_reasons[$i]}}"
+  done
+  for i in "${!unk_urls[@]}"; do
+    printf '%-19s %s\n' "Failing build" "$(hyperlink "${unk_urls[$i]}" "${unk_labels[$i]}")  not analysed yet"
+  done
   [ ${#waiting[@]} -gt 0 ] && printf '%-19s %s\n' "Waiting on you" "$(join "${waiting[@]}")"
 else
   G1="▄▀▀▀" G2="█ ▀█" G3="▀▄▄▀"
