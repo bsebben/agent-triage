@@ -4,7 +4,9 @@ import * as cmux from "./cmux.js";
 import { permissionFlags } from "./utils.js";
 
 const execFileAsync = promisify(execFile);
-const SESSION_ID_PATTERN = /claude --resume\s+([0-9a-f-]{36})/i;
+const SESSION_ID_PATTERN = /claude\b[^\n]*?--resume\s+([0-9a-f-]{36})/i;
+// Replayed verbatim: it carries the `--settings` file cmux injects for its hooks.
+const RESUME_COMMAND_PATTERN = /^[ \t]*(claude\b[^\n]*?--resume\s+[0-9a-f-]{36})[ \t]*$/im;
 const POLL_INTERVAL_MS = 500;
 const TIMEOUT_MS = 30000;
 // Plugins first: they can register skills, so reloading skills before
@@ -291,6 +293,7 @@ export class Refresher {
       // Wait for Claude Code to exit and print session ID
       let deadline = Date.now() + this.#timeoutMs;
       let sessionId = null;
+      let resumeCommand = null;
 
       while (Date.now() < deadline) {
         await sleep(this.#pollIntervalMs);
@@ -302,6 +305,11 @@ export class Refresher {
         if (screen) {
           const match = screen.match(SESSION_ID_PATTERN);
           if (match) sessionId = match[1];
+          const printed = [...screen.matchAll(new RegExp(RESUME_COMMAND_PATTERN, "gim"))].pop();
+          if (printed) {
+            resumeCommand = printed[1];
+            sessionId = resumeCommand.match(SESSION_ID_PATTERN)[1];
+          }
         }
         break;
       }
@@ -315,7 +323,7 @@ export class Refresher {
       // Relaunch Claude Code
       const flagSuffix = relaunchFlags.length ? ` ${relaunchFlags.join(" ")}` : "";
       if (sessionId) {
-        await this.#cmux.sendText(workspaceId, surfaceRef, `claude --resume ${sessionId}${flagSuffix}`);
+        await this.#cmux.sendText(workspaceId, surfaceRef, `${resumeCommand ?? `claude --resume ${sessionId}`}${flagSuffix}`);
       } else {
         await this.#cmux.sendText(workspaceId, surfaceRef, `claude${flagSuffix}`);
       }
