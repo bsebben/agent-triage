@@ -96,3 +96,16 @@ describe("migration 4: tabs.tickets sweep fields", () => {
     assert.equal(result.tabs.tickets.sweepProject, "ABC");
   });
 });
+
+describe("migration 5: tabs.tickets sweepRequireAcceptance", () => {
+  it("adds the field as false and leaves other ticket fields alone", () => {
+    const result = runMigrations({ tabs: { tickets: { sweepProject: "ABC" } } }, 4);
+    assert.equal(result.tabs.tickets.sweepRequireAcceptance, false);
+    assert.equal(result.tabs.tickets.sweepProject, "ABC");
+  });
+
+  it("keeps a user-set value", () => {
+    const result = runMigrations({ tabs: { tickets: { sweepRequireAcceptance: true } } }, 4);
+    assert.equal(result.tabs.tickets.sweepRequireAcceptance, true);
+  });
+});

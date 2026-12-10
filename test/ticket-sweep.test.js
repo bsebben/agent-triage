@@ -24,6 +24,16 @@ describe("prompts", () => {
     assert.equal(prompt, "/agent-triage:ticket-sweep --mode preview --project 'ABC' --merged 'Acceptance'");
   });
 
+  it("requires acceptance guidance only for an explicit true", () => {
+    assert.equal(
+      buildPreviewPrompt({ sweepRequireAcceptance: true }),
+      "/agent-triage:ticket-sweep --mode preview --require-acceptance",
+    );
+    for (const value of ["true", 1, null, undefined, false]) {
+      assert.equal(buildPreviewPrompt({ sweepRequireAcceptance: value }), "/agent-triage:ticket-sweep --mode preview");
+    }
+  });
+
   it("drops config values that could carry extra instructions", () => {
     const prompt = buildPreviewPrompt({ sweepProject: "ABC; rm -rf", sweepMergedStatus: "Done'; echo hi #" });
     assert.equal(prompt, "/agent-triage:ticket-sweep --mode preview");
@@ -79,7 +89,15 @@ describe("normalizers", () => {
       mismatches: [],
       unmatchedPrs: [],
       parentWarnings: [],
+      blocked: [],
     });
+  });
+
+  it("keeps blocked tickets that have a valid key and drops the rest", () => {
+    const preview = normalizePreview({
+      blocked: [{ key: "ABC-2", summary: "s", note: "no acceptance section" }, { key: "nope" }, null],
+    });
+    assert.deepEqual(preview.blocked, [{ key: "ABC-2", summary: "s", note: "no acceptance section" }]);
   });
 
   it("marks only explicit successes as ok", () => {
