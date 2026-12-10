@@ -83,7 +83,7 @@ async function startTicketSweep(btn) {
   try {
     const ready = await ensureSkill(TICKET_SWEEP_SKILL);
     if (!ready) return;
-    await openTicketSweepModal();
+    await openTicketSweepModal({ quietStart: true });
   } finally {
     btn.disabled = false;
   }

@@ -124,6 +124,7 @@ describe("ticket sweep button", () => {
     await sandbox.startTicketSweep(button());
     assert.deepEqual(skillChecks, ["ticket-sweep"]);
     assert.equal(opened, 1);
+    assert.equal(JSON.stringify(openOptions), JSON.stringify([{ quietStart: true }]));
   });
 
   it("does not open the popup when the skill isn't installed", async () => {

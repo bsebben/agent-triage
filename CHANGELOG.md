@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.79.1] - 2026-12-10
+
+### Changed
+
+- Starting a ticket sweep now shows a short auto-dismissing toast instead of opening a progress dialog. The results popup still opens on its own when the sweep finishes, and an in-flight or unreviewed sweep still reopens the dialog.
+
 ## [1.79.0] - 2026-12-10
 
 ### Added
