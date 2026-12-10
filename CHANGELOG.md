@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - A **Plugin auto-update** integration in Settings, which sets `autoUpdate` on the `agent-triage` marketplace so Claude Code keeps the plugin's skills current instead of leaving them at the commit they were installed from. Enabling it asks for confirmation first, and disabling it removes only that field.
 
+## [1.78.2] - 2026-12-10
+
+### Fixed
+
+- Refreshing a session now resumes it instead of starting a fresh one when Claude's exit line carries extra flags such as `--settings <file>`. The full resume line is captured and replayed as printed.
+
 ## [1.78.1] - 2026-12-10
 
 ### Changed
