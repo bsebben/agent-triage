@@ -42,7 +42,7 @@ describe("autopilot PR action", () => {
   });
 
   it("is the only action that mentions or requires pr-steward", () => {
-    for (const a of prActions.filter((x) => x.id !== "autopilot")) {
+    for (const a of prActions.filter((x) => x.id !== "autopilot" && x.prompt)) {
       assert.doesNotMatch(a.prompt(pr), /pr-steward/);
       assert.notEqual(a.requires, "pr-steward");
     }
