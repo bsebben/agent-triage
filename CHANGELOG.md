@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.78.2] - 2026-12-10
+
+### Fixed
+
+- Refreshing a session now resumes it instead of starting a fresh one when Claude's exit line carries extra flags such as `--settings <file>`. The full resume line is captured and replayed as printed.
+
 ## [1.78.1] - 2026-12-10
 
 ### Changed
