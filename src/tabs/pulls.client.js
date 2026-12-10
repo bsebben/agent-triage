@@ -457,10 +457,26 @@ function yourReviewPill(pr) {
   return `<span class="pull-rev-group pull-rev-yours" title="${title}" aria-label="${title}"><span class="pull-ci-label">You</span>${icon}</span>`;
 }
 
+// A PR in a native stack shows its slot; one aimed at a non-default base without being in a
+// stack gets "base!", since it should be stacked properly or retargeted.
+function stackPill(pr) {
+  if (pr.stack) {
+    const { position, size } = pr.stack;
+    const label = size ? `${position} of ${size}` : `${position}`;
+    const title = size ? `Layer ${position} of ${size} in a stack` : `Layer ${position} in a stack`;
+    return `<span class="pull-rev-group pull-stack" title="${title}" aria-label="${title}">${iconStack()}<span class="pull-stack-slot">${label}</span></span>`;
+  }
+  if (pr.offBase) {
+    const title = `Targets ${escapeHtml(pr.offBase)} instead of the default branch, and isn't in a stack`;
+    return `<span class="pull-rev-group pull-stack-off" title="${title}" aria-label="${title}"><span class="pull-ci-label">base!</span></span>`;
+  }
+  return "";
+}
+
 // One cell so the narrow layout keeps both on the bottom row without widening the action column.
 function reviewsCell(pr, subTab) {
   const yours = subTab === "reviews" ? yourReviewPill(pr) : "";
-  return `<td class="pull-reviews"><span class="pull-pills">${yours}${reviewerGroupsHtml(pr.reviewers)}${ciCell(pr.ci)}</span></td>`;
+  return `<td class="pull-reviews"><span class="pull-pills">${yours}${stackPill(pr)}${reviewerGroupsHtml(pr.reviewers)}${ciCell(pr.ci)}</span></td>`;
 }
 
 function renderPullRow(pr, showAuthor, repo, subTab, slaDays) {

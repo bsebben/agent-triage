@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.83.0] - 2026-12-10
+
+### Added
+
+- Pull request rows show a stack icon with "N of M" for PRs in a GitHub stack, so you can see which layer you are looking at. A PR that targets a non-default base branch without being in a stack gets a "base!" pill instead, with the base branch in its hover text.
+
 ## [1.82.0] - 2026-12-10
 
 ### Added
