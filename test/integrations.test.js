@@ -83,6 +83,37 @@ describe("integrations: worktree-hook", () => {
   });
 });
 
+describe("integrations: plugin-autoupdate", () => {
+  it("status() runs the install script with --check", async () => {
+    const execFileFn = makeExec((cmd, args, cb) => ok(cb));
+    assert.equal(await status("plugin-autoupdate", { execFileFn }), true);
+    assert.match(execFileFn.calls[0][0], /install-plugin-autoupdate\.sh$/);
+    assert.deepEqual(execFileFn.calls[0].slice(1), ["--check"]);
+  });
+
+  it("status() is false when --check exits non-zero", async () => {
+    const execFileFn = makeExec((cmd, args, cb) => fail(cb));
+    assert.equal(await status("plugin-autoupdate", { execFileFn }), false);
+  });
+
+  it("enable() runs the install script and surfaces its failure", async () => {
+    const okExec = makeExec((cmd, args, cb) => ok(cb));
+    assert.deepEqual(await enable("plugin-autoupdate", { execFileFn: okExec, configIO: makeConfigIO() }), { ok: true });
+    assert.deepEqual(okExec.calls[0].slice(1), []);
+
+    const failExec = makeExec((cmd, args, cb) => fail(cb, "The agent-triage marketplace isn't added yet"));
+    const result = await enable("plugin-autoupdate", { execFileFn: failExec, configIO: makeConfigIO() });
+    assert.equal(result.ok, false);
+    assert.match(result.error, /isn't added yet/);
+  });
+
+  it("disable() runs the uninstall script", async () => {
+    const execFileFn = makeExec((cmd, args, cb) => ok(cb));
+    assert.deepEqual(await disable("plugin-autoupdate", { execFileFn }), { ok: true });
+    assert.match(execFileFn.calls[0][0], /uninstall-plugin-autoupdate\.sh$/);
+  });
+});
+
 describe("integrations: opt-in nudge (decided tracking)", () => {
   it("isDecided() is false when decidedIntegrations is absent", () => {
     const configIO = makeConfigIO({});

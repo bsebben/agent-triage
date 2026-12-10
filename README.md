@@ -125,6 +125,8 @@ claude plugin marketplace update agent-triage
 claude plugin update agent-triage@agent-triage
 ```
 
+To skip the manual update step, enable **Plugin auto-update** under Settings → Integrations. It sets `autoUpdate: true` on the `agent-triage` marketplace in `~/.claude/settings.json` (the field the `/plugin` Marketplaces toggle writes), so Claude Code refreshes the plugin in the background after startup. It copies the marketplace's source from Claude Code's own record if settings don't have it yet, and needs the marketplace added first. If you added the marketplace from a local checkout, updates come from whatever branch that checkout has open. Requires `jq`.
+
 Click the action again once it's installed; new sessions pick the plugin up, and a session that was already open needs `/reload-plugins`. List your approval-gate checks (ones that go red until a code owner approves, which the skill should never try to fix) in `gates.txt` inside the plugin's data directory (`~/.claude/plugins/data/<plugin id>/`), one glob per line; it survives updates. Set `AGENT_TRIAGE_MARKETPLACE_SOURCE` to a local checkout path to test unpublished plugin changes.
 
 Any action can use the same dialog for its own skill: add the plugin under `plugins/`, list it in the marketplace manifest and `src/skills.js`, and give the action `requires: "<skill id>"`.
