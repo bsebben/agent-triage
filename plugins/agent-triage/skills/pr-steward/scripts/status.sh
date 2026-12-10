@@ -91,10 +91,9 @@ conflict=0
 
 required=$(require_up_to_date "$base" "$behind")
 needs_update=0
-case "$required" in
-  true) [ "$behind" = 1 ] && needs_update=1 ;;
-  unknown) [ "$behind" = 1 ] && [ "$auto" = on ] && needs_update=1 ;;
-esac
+[ "$behind" = 1 ] && [ "$auto" = on ] && [ "$required" != false ] && needs_update=1
+behind_idle=0
+[ "$behind" = 1 ] && [ "$auto" = off ] && [ "$required" = true ] && behind_idle=1
 
 # gh exits non-zero while checks fail or are pending, yet still prints the JSON.
 checks=$(gh pr checks "$pr" -R "$repo" --json name,bucket 2>/dev/null)
@@ -149,7 +148,7 @@ waiting=()
 [ "$decision" = REVIEW_REQUIRED ] && waiting+=("approval")
 [ "$gates" -gt 0 ] && waiting+=("$gates approval gate(s)")
 [ "$draft" = true ] && waiting+=("promote from draft")
-[ "$auto" = off ] && waiting+=("enable auto-merge")
+[ "$behind_idle" = 1 ] && waiting+=("branch is behind; steward updates it once auto-merge is on")
 
 case "$required" in
   true) if [ "$behind" = 1 ]; then uptodate="required by repo, branch is BEHIND"; else uptodate="required by repo, branch is current"; fi ;;
@@ -178,26 +177,98 @@ if [ -n "$deadline" ]; then
   header="$header    watch: $((left / 3600))h $(((left % 3600) / 60))m left"
 fi
 
+OK='✅'
+PENDING='⏳'
+FIX='❌'
+LOOK='👀'
+NONE='--'
+
+if [ "$conflict" = 1 ] || [ "$needs_update" = 1 ]; then up_mark=$FIX
+elif [ "$behind_idle" = 1 ]; then up_mark=$LOOK
+else up_mark=$OK; fi
+
+total=$((passing + running + gates + failing))
+if [ "$failing" -gt 0 ]; then ci_mark=$FIX
+elif [ "$running" -gt 0 ] || [ "$total" = 0 ]; then ci_mark=$PENDING
+elif [ "$gates" -gt 0 ]; then ci_mark=$LOOK
+else ci_mark=$OK; fi
+[ "$total" = 0 ] && ci="no checks reported yet"
+
+case "$decision" in
+  APPROVED | NONE) approval_mark=$OK ;;
+  CHANGES_REQUESTED) approval_mark=$FIX ;;
+  *) approval_mark=$LOOK ;;
+esac
+
+if [ "$bot_blocking" -gt 0 ] || [ "$bot_unclassified" -gt 0 ]; then bot_mark=$FIX; else bot_mark=$OK; fi
+if [ "$human_open" -gt 0 ]; then human_mark=$LOOK; else human_mark=$OK; fi
+if [ "$draft" = true ]; then draft_mark=$LOOK; draft_text="draft"; else draft_mark=$OK; draft_text="ready for review"; fi
+
+labels=("Auto-merge" "Draft" "Up to date" "CI" "Approval" "Bot threads" "Human threads")
+marks=("$NONE" "$draft_mark" "$up_mark" "$ci_mark" "$approval_mark" "$bot_mark" "$human_mark")
+details=("$auto" "$draft_text" "$uptodate" "$ci" "$decision" \
+  "$bot_blocking Blocker/Major, $bot_unclassified unlabeled, $bot_minor Minor" \
+  "$human_open open (counted through approval)")
+
+dw=6
+for d in "${details[@]}"; do [ ${#d} -gt "$dw" ] && dw=${#d}; done
+repeat() { local out="" i; for ((i = 0; i < $2; i++)); do out+=$1; done; printf '%s' "$out"; }
+seg="$(repeat ─ 15)%s$(repeat ─ 8)%s$(repeat ─ $((dw + 2)))"
+# shellcheck disable=SC2059
+top="╭$(printf "$seg" ┬ ┬)╮"
+# shellcheck disable=SC2059
+mid="├$(printf "$seg" ┼ ┼)┤"
+# shellcheck disable=SC2059
+bottom="╰$(printf "$seg" ┴ ┴)╯"
+
 echo "$header"
-printf '%-16s %s\n' "Auto-merge" "$auto"
-printf '%-16s %s\n' "Up to date" "$uptodate"
-printf '%-16s %s\n' "CI" "$ci"
-printf '%-16s %s\n' "Approval" "$decision"
-printf '%-16s %s\n' "Threads" "$human_open open human (via approval), $bot_blocking Blocker/Major bot, $bot_unclassified unlabeled bot, $bot_minor Minor bot"
+echo "$top"
+printf '│ %-13s │ %-6s │ %-*s │\n' "Check" "Status" "$dw" "Detail"
+echo "$mid"
+for i in "${!labels[@]}"; do
+  printf '│ %-13s │ %s     │ %-*s │\n' "${labels[$i]}" "${marks[$i]}" "$dw" "${details[$i]}"
+done
+echo "$bottom"
 
 if [ ${#todo[@]} -gt 0 ]; then
   printf '%-16s %s\n' "Left to do" "$(join "${todo[@]}")"
   [ ${#waiting[@]} -gt 0 ] && printf '%-16s %s\n' "Waiting on you" "$(join "${waiting[@]}")"
 else
-  echo
-  echo "============================================"
-  echo "  GOOD TO GO"
-  echo "  Nothing left for the steward to do."
+  G1="▄▀▀▀" G2="█ ▀█" G3="▀▄▄▀"
+  O1="▄▀▀▄" O2="█  █" O3="▀▄▄▀"
+  D1="█▀▀▄" D2="█  █" D3="█▄▄▀"
+  T1="▀█▀" T2=" █ " T3=" █ "
+  art1="$G1 $O1 $O1 $D1   $T1 $O1   $G1 $O1"
+  art2="$G2 $O2 $O2 $D2   $T2 $O2   $G2 $O2"
+  art3="$G3 $O3 $O3 $D3   $T3 $O3   $G3 $O3"
+  headline="GOOD TO GO: nothing left for the steward to do."
   if [ ${#waiting[@]} -gt 0 ]; then
-    echo "  Waiting on you: $(join "${waiting[@]}")"
+    tail_text="Waiting on you: $(join "${waiting[@]}")"
   else
-    echo "  Waiting on: merge"
+    tail_text="Waiting on: merge"
   fi
-  echo "============================================"
+
+  # Each emoji counts as one character but two terminal cells.
+  inner=${#art1}
+  [ $((${#headline} + 3)) -gt "$inner" ] && inner=$((${#headline} + 3))
+  [ $((${#tail_text} + 3)) -gt "$inner" ] && inner=$((${#tail_text} + 3))
+  art_row() {
+    local lead=$(((inner - ${#1}) / 2))
+    printf '│ %*s%s%*s │\n' "$lead" '' "$1" $((inner - ${#1} - lead)) ''
+  }
+  emoji_row() { printf '│ %s %s%*s │\n' "$1" "$2" $((inner - ${#2} - 3)) ''; }
+
+  echo
+  echo "✨ $(repeat ━ $((inner - 2))) ✨"
+  echo "╭$(repeat ─ $((inner + 2)))╮"
+  art_row ""
+  art_row "$art1"
+  art_row "$art2"
+  art_row "$art3"
+  art_row ""
+  emoji_row 🚀 "$headline"
+  emoji_row 🎉 "$tail_text"
+  echo "╰$(repeat ─ $((inner + 2)))╯"
+  echo "✨ $(repeat ━ $((inner - 2))) ✨"
 fi
 exit 0

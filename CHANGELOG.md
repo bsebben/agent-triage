@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- PR Steward now prints a status block while it works: auto-merge, whether the repo requires an up-to-date branch and whether the branch is, CI counts, approval, unresolved bot threads, and what is left. When nothing is left for the steward to do it prints a GOOD TO GO banner listing what still waits on you. Only Blocker and Major bot threads block it; Minor ones and open human threads do not.
+- PR Steward now prints a status table while it works: auto-merge, draft state, whether the repo requires an up-to-date branch and whether the branch is, CI counts, approval and unresolved bot threads, each with a status mark, plus what is left. When nothing is left for the steward to do it prints a GOOD TO GO banner listing what still waits on you. Only Blocker and Major bot threads block it; Minor ones and open human threads do not. Auto-merge is shown as plain state, and a behind branch is only the steward's job to update when auto-merge is on and the repo requires an up-to-date branch.
 
 ## [1.77.0] - 2026-12-09
 

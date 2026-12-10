@@ -78,13 +78,41 @@ describe("pr-steward status.sh", () => {
   it("prints GOOD TO GO when nothing is left, listing what waits on the human", () => {
     const r = runStatus({ merge: { decision: "REVIEW_REQUIRED", draft: true } });
     assert.match(r.stdout, /GOOD TO GO/);
-    assert.match(r.stdout, /Waiting on you: approval; promote from draft; enable auto-merge/);
+    assert.match(r.stdout, /Waiting on you: approval; promote from draft\s+│/);
     assert.equal(r.stderr, "");
   });
 
-  it("shows the auto-merge state", () => {
-    assert.match(runStatus({ merge: { automerge: ON } }).stdout, /Auto-merge\s+on/);
-    assert.match(runStatus().stdout, /Auto-merge\s+off/);
+  it("shows the auto-merge state as a neutral row that never blocks", () => {
+    assert.match(runStatus({ merge: { automerge: ON } }).stdout, /│ Auto-merge\s+│ --\s+│ on/);
+    const off = runStatus();
+    assert.match(off.stdout, /│ Auto-merge\s+│ --\s+│ off/);
+    assert.match(off.stdout, /GOOD TO GO/);
+    assert.doesNotMatch(off.stdout, /enable auto-merge/);
+  });
+
+  const WIDE = new Set([0x2705, 0x274c, 0x23f3, 0x2728]);
+  const cells = (line) => [...line].reduce((n, ch) => n + (ch.codePointAt(0) >= 0x1f000 || WIDE.has(ch.codePointAt(0)) ? 2 : 1), 0);
+
+  it("draws the table and the banner with every row the same display width", () => {
+    const r = runStatus({ merge: { decision: "REVIEW_REQUIRED", draft: true } });
+    const [table, banner] = r.stdout.split("\n\n");
+    for (const block of [table, banner]) {
+      const widths = block
+        .split("\n")
+        .filter((l) => /^[│╭├╰✨]/.test(l))
+        .map(cells);
+      assert.ok(widths.length > 5);
+      assert.equal(new Set(widths).size, 1, `row widths differ: ${widths}`);
+    }
+  });
+
+  it("marks rows with ok, pending, fix and look marks", () => {
+    const checks = JSON.stringify([{ name: "b", bucket: "pending" }]);
+    const r = runStatus({ checks, merge: { decision: "REVIEW_REQUIRED" } });
+    assert.match(r.stdout, /│ CI\s+│ ⏳/);
+    assert.match(r.stdout, /│ Approval\s+│ 👀/);
+    assert.match(r.stdout, /│ Up to date\s+│ ✅/);
+    assert.match(runStatus({ checks: '[{"name":"u","bucket":"fail"}]' }).stdout, /│ CI\s+│ ❌/);
   });
 
   it("counts passing, running and failing checks and names the failures", () => {
@@ -94,7 +122,7 @@ describe("pr-steward status.sh", () => {
       { name: "unit", bucket: "fail" },
     ]);
     const r = runStatus({ checks });
-    assert.match(r.stdout, /CI\s+1 passing, 1 running, 1 failing: unit/);
+    assert.match(r.stdout, /│ CI\s+│ ❌\s+│ 1 passing, 1 running, 1 failing: unit/);
     assert.match(r.stdout, /Left to do\s+fix 1 failing check\(s\); wait for 1 running check\(s\)/);
     assert.doesNotMatch(r.stdout, /GOOD TO GO/);
   });
@@ -110,12 +138,21 @@ describe("pr-steward status.sh", () => {
     assert.match(r.stdout, /1 approval gate\(s\)/);
   });
 
-  it("is not good to go while behind a repo that requires up to date", () => {
-    const r = runStatus({ merge: { state: "BEHIND" }, rules: STRICT });
+  it("gives the steward an update to do when auto-merge is on and the repo requires an up-to-date branch", () => {
+    const r = runStatus({ merge: { state: "BEHIND", automerge: ON }, rules: STRICT });
     assert.match(r.stdout, /required by repo, branch is BEHIND/);
+    assert.match(r.stdout, /│ Up to date\s+│ ❌/);
     assert.match(r.stdout, /update branch from base/);
     assert.doesNotMatch(r.stdout, /GOOD TO GO/);
     assert.equal(r.cached["o/r@main"].requireUpToDate, true);
+  });
+
+  it("leaves a required-but-behind branch to the author while auto-merge is off", () => {
+    const r = runStatus({ merge: { state: "BEHIND" }, rules: STRICT });
+    assert.match(r.stdout, /│ Up to date\s+│ 👀/);
+    assert.doesNotMatch(r.stdout, /update branch from base/);
+    assert.match(r.stdout, /GOOD TO GO/);
+    assert.match(r.stdout, /steward updates it once auto-merge is on/);
   });
 
   it("ignores being behind when the repo does not require up to date", () => {
@@ -137,7 +174,7 @@ describe("pr-steward status.sh", () => {
       thread({ login: "review-bot[bot]", type: "Bot", body: "Minor: rename this" }),
     ];
     const r = runStatus({ threadNodes: nodes });
-    assert.match(r.stdout, /1 Blocker\/Major bot, 1 unlabeled bot, 1 Minor bot/);
+    assert.match(r.stdout, /│ Bot threads\s+│ ❌\s+│ 1 Blocker\/Major, 1 unlabeled, 1 Minor/);
     assert.match(r.stdout, /address 1 Blocker\/Major bot thread/);
     assert.match(r.stdout, /classify 1 unlabeled bot thread/);
   });
@@ -156,7 +193,7 @@ describe("pr-steward status.sh", () => {
     const open = [thread({ body: "please change this" })];
     assert.match(runStatus({ threadNodes: open }).stdout, /GOOD TO GO/);
     const r = runStatus({ threadNodes: open, merge: { decision: "CHANGES_REQUESTED" } });
-    assert.match(r.stdout, /1 open human/);
+    assert.match(r.stdout, /│ Human threads\s+│ 👀\s+│ 1 open \(counted through approval\)/);
     assert.match(r.stdout, /changes requested by a reviewer/);
     assert.doesNotMatch(r.stdout, /GOOD TO GO/);
   });

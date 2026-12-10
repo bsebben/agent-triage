@@ -111,11 +111,11 @@ A cached `false` is re-queried if `BEHIND` shows up anyway. The file is user-own
 
 ## Status block
 
-`bash ${CLAUDE_PLUGIN_ROOT}/skills/pr-steward/scripts/status.sh <owner/repo> <pr> <deadline-epoch>` is read-only. It prints auto-merge, whether the repo requires an up-to-date branch and whether the branch is, CI counts, approval and thread counts, and what is left. When nothing is left for the steward to do it prints a `GOOD TO GO` banner, with whatever still waits on me (approval, approval gates, promoting the draft, enabling auto-merge).
+`bash ${CLAUDE_PLUGIN_ROOT}/skills/pr-steward/scripts/status.sh <owner/repo> <pr> <deadline-epoch>` is read-only. It prints a table of auto-merge, draft state, whether the repo requires an up-to-date branch and whether the branch is, CI counts, approval and thread counts, each with a status mark (✅ clear, ⏳ in progress, 👀 waiting on me, ❌ the steward must fix it). Auto-merge is shown as a neutral state and never blocks. When nothing is left for the steward to do it prints a `GOOD TO GO` banner, with whatever still waits on me (approval, approval gates, promoting the draft, a behind branch that needs auto-merge on before the steward will update it).
 
 Run it after the initial sweep, on `CI_SETTLED`, `AUTOMERGE`, `BEHIND` and `CONFLICT`, after every push, and for `status`. Print its output unmodified inside a fenced code block, never paraphrased, and fence the `GOOD TO GO` banner the same way.
 
-What blocks `GOOD TO GO`: a failing or still-running non-gate check, a conflict, a branch that is behind when the repo requires it, an unresolved bot thread labeled Blocker or Major (or with no recognizable label), and `CHANGES_REQUESTED`. Minor and nit bot threads and open human threads do not block on their own; human feedback counts through the approval decision. Label patterns can be overridden with `PR_STEWARD_BLOCKING_RE` and `PR_STEWARD_MINOR_RE`.
+What blocks `GOOD TO GO`: a failing or still-running non-gate check, a conflict, a branch that is behind when the repo requires it and auto-merge is on, an unresolved bot thread labeled Blocker or Major (or with no recognizable label), and `CHANGES_REQUESTED`. Minor and nit bot threads and open human threads do not block on their own; human feedback counts through the approval decision. Label patterns can be overridden with `PR_STEWARD_BLOCKING_RE` and `PR_STEWARD_MINOR_RE`.
 
 ## 3. Reporting
 
