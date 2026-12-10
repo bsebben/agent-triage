@@ -1827,6 +1827,16 @@ body.shift-held .drawer-action-btn .btn-label-dangerous { display: inline; }
   color: var(--text);
 }
 
+.new-session-path {
+  font-size: 12px;
+  color: var(--text-dim);
+  font-family: var(--font-mono, monospace);
+  margin-bottom: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .modal-close {
   background: transparent;
   border: none;

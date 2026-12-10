@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.85.0] - 2026-12-10
+
+### Changed
+
+- A group's "New Session" and "New Terminal" buttons now start in the repo root instead of in whichever worktree one of its workspaces is using.
+- The new-session dialog is headed "New Session" and shows the full directory path beneath it, instead of the directory's last path segment.
+
 ## [1.84.1] - 2026-12-10
 
 ### Changed

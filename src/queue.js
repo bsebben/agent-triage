@@ -115,11 +115,10 @@ export class Queue {
       const groupKey = item.isHost ? HOST_GROUP_KEY : realLabel;
       if (!groups.has(groupKey)) {
         const label = item.isHost ? item.workspaceTitle || "Dashboard Host" : groupKey;
-        // "New session"/"New terminal" for this group should land wherever this
-        // (highest-priority) item actually lives, not always the repo root —
-        // otherwise a group made up entirely of worktree items would silently
-        // launch new sessions in the main checkout instead of either worktree.
-        groups.set(groupKey, { title: label, directory: item.workspaceDir || rawGroupKey, items: [] });
+        // "New session"/"New terminal" start at the repo root, not at whichever
+        // worktree the group's highest-priority item happens to live in — a new
+        // session shouldn't silently inherit a worktree the user didn't pick.
+        groups.set(groupKey, { title: label, directory: item.repoRoot || item.workspaceDir || rawGroupKey, items: [] });
       }
       groups.get(groupKey).items.push(item);
     }
