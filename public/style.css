@@ -2455,6 +2455,7 @@ body.shift-held .drawer-action-btn .btn-label-dangerous { display: inline; }
 }
 .sweep-move-main { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
 .sweep-move-status { margin-left: auto; color: var(--text-dim); white-space: nowrap; }
+.sweep-move-note { flex-basis: 100%; color: var(--text-dim); font-style: italic; }
 .sweep-heading { margin: 14px 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-dim); }
 .sweep-notes { margin: 0; padding-left: 18px; font-size: 12px; }
 .sweep-notes li { margin-bottom: 3px; }

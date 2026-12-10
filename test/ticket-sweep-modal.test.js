@@ -15,6 +15,7 @@ const preview = (over = {}) => ({
   mismatches: [],
   unmatchedPrs: [],
   parentWarnings: [],
+  blocked: [],
   ...over,
 });
 
@@ -75,6 +76,34 @@ describe("renderTicketSweepJob", () => {
     assert.match(html, /only a draft PR/);
     assert.match(html, /ABC-4 \(In Progress\)/);
     assert.match(html, /No key here/);
+  });
+
+  it("lists tickets that need acceptance guidance even when nothing can move", () => {
+    const html = sandbox.renderTicketSweepJob({
+      phase: "preview",
+      preview: preview({ blocked: [{ key: "ABC-5", summary: "Add a thing", url: "https://x/ABC-5", note: "No acceptance section" }] }),
+    });
+    assert.match(html, /Needs acceptance guidance/);
+    assert.match(html, /ABC-5/);
+    assert.match(html, /No acceptance section/);
+    assert.match(html, /Nothing needs to move/);
+    assert.ok(!html.includes('data-action="apply"'));
+  });
+
+  it("shows every matched PR and the note on a move", () => {
+    const html = sandbox.renderTicketSweepJob({
+      phase: "preview",
+      preview: preview({
+        moves: [{
+          key: "ABC-1", to: "Done", from: "In Review",
+          prs: [{ number: 7, url: "https://x/pr/7" }, { number: 9, url: "https://x/pr/9" }],
+          note: "PR 9 is a prerequisite",
+        }],
+      }),
+    });
+    assert.match(html, /#7/);
+    assert.match(html, /#9/);
+    assert.match(html, /PR 9 is a prerequisite/);
   });
 
   it("reports what changed after an apply, including failures", () => {

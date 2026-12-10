@@ -39,6 +39,7 @@ export const FIELD_META = {
   "tabs.tickets.sweepProject":       { type: "string", nullable: true, description: "Jira project key the Sweep tickets button limits itself to (e.g. \"ABC\"). Leave null to sweep every project you have tickets in." },
   "tabs.tickets.sweepMergedStatus":  { type: "string", description: "Status a ticket moves to once its PR has merged. Many teams use a QA or acceptance status here instead of \"Done\"." },
   "tabs.tickets.sweepLabel":         { type: "string", nullable: true, description: "Label the Sweep tickets button adds to every ticket it moves. Leave null for none." },
+  "tabs.tickets.sweepRequireAcceptance": { type: "boolean", description: "Only move a ticket to the merged status when its description has an \"## Acceptance\" section telling a reviewer how to verify the change. Tickets without one are listed as needing guidance instead." },
   "tabs.tickets.runlayerUserApiKey": { type: "string", nullable: true, description: "Runlayer user API key (or set RUNLAYER_USER_KEY env var). Required when not using mcpproxy." },
   "tabs.tickets.runlayerUrl":        { type: "string", nullable: true, description: "Runlayer Jira MCP endpoint URL — auto-detected from Claude Code MCP config if not set" },
   "tabs.tasks.maxAgeDays":      { type: "number", description: "Hide tasks older than this many days (0 = never expire)" },

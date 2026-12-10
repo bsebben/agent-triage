@@ -1,5 +1,5 @@
 {
-  "configVersion": 4,
+  "configVersion": 5,
   "port": 7777,
   "defaultDirectory": "~/workspace",
   "maxSessions": null,
@@ -17,6 +17,7 @@
       "sweepProject": null,
       "sweepMergedStatus": "Done",
       "sweepLabel": null,
+      "sweepRequireAcceptance": false,
       "runlayerUserApiKey": null
     },
     "pulls": {

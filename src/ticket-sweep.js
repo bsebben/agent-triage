@@ -33,6 +33,7 @@ function sweepFlags(config = {}) {
     flags.push(`--project ${quote(config.sweepProject.trim())}`);
   }
   if (valid(config.sweepMergedStatus, STATUS_PATTERN)) flags.push(`--merged ${quote(config.sweepMergedStatus.trim())}`);
+  if (config.sweepRequireAcceptance === true) flags.push("--require-acceptance");
   return flags;
 }
 
@@ -112,6 +113,7 @@ export function normalizePreview(parsed) {
     mismatches: asList(parsed.mismatches),
     unmatchedPrs: asList(parsed.unmatchedPrs),
     parentWarnings: asList(parsed.parentWarnings),
+    blocked: asList(parsed.blocked).filter((b) => valid(b?.key, KEY_PATTERN)),
   };
 }
 

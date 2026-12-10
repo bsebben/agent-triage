@@ -182,6 +182,7 @@ The **Sweep tickets** button runs the `ticket-sweep` skill in the background (a 
 | `sweepProject` | string | `null` | Jira project key to limit the sweep to. `null` sweeps every project you have tickets in |
 | `sweepMergedStatus` | string | `"Done"` | Status a ticket moves to once its PR has merged. Teams with a QA or acceptance step usually set that status here |
 | `sweepLabel` | string | `null` | Label added to every ticket the sweep moves. `null` adds none |
+| `sweepRequireAcceptance` | boolean | `false` | When `true`, a ticket only moves to the merged status if its description has a non-empty `## Acceptance` section saying how to verify the change. Tickets without one are listed as needing acceptance guidance and are not moved |
 
 Example — send merged tickets to Acceptance and tag them:
 

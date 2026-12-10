@@ -69,6 +69,19 @@ export const migrations = [
       };
     },
   },
+  {
+    version: 5,
+    describe: "add tabs.tickets.sweepRequireAcceptance (false)",
+    migrate(cfg) {
+      return {
+        ...cfg,
+        tabs: {
+          ...cfg.tabs,
+          tickets: { sweepRequireAcceptance: false, ...cfg.tabs?.tickets },
+        },
+      };
+    },
+  },
 ];
 
 export const CURRENT_CONFIG_VERSION = migrations.length;
