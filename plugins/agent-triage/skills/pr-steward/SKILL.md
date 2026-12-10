@@ -110,7 +110,11 @@ A cached `false` is re-queried if `BEHIND` shows up anyway. The file is user-own
 
 1. Fetch. If the PR has no reviews yet and only I have pushed to the branch, rebase onto the base (linear history); otherwise merge the base in (keeps approvals). Never force-push a branch that already has reviews.
 2. Resolve mechanical conflicts (imports, adjacent edits, lockfiles, generated files, changelog and version lines). Anything where the two sides change logic differently: stop, report the conflicting hunks, wait.
+   - Edit conflict markers with the `Edit` tool. Do not use `git checkout --theirs/--ours`, `git restore` or `git checkout -- <path>`: they overwrite files, so they always prompt.
+   - A version collision (the base already took the number this PR bumped to): resolve `package.json` and `package-lock.json` by taking the base's version with `Edit`, then run `npm version <next> --no-git-tag-version` so both files stay in sync. Keep both changelog entries, newest version on top.
+   - Commit the resolution with `git commit -F <file>`.
 3. Run the affected tests, push (`--force-with-lease` after a rebase only).
+   - `git fetch`, `git merge`, `git rebase` and `git push` can fail inside the sandbox because it hides SSH credentials. Retry the same command with `dangerouslyDisableSandbox: true` rather than working around it.
 
 ## Status block
 

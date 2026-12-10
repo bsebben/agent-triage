@@ -11,9 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - PR Steward's status block now shows a `Needs manual retry` line with a short link to the build when a Buildkite check fails, says the steward can't retry it, and, when `BUILDKITE_API_TOKEN` is set, names jobs stuck in `waiting` behind the failure. The skill's "CI failures" step now surfaces that request instead of silently skipping the retry.
 
+## [1.79.1] - 2026-12-10
+
 ### Changed
 
-- Starting a ticket sweep now shows a short auto-dismissing toast instead of opening a progress dialog. The results popup still opens on its own when the sweep finishes, and an in-flight or unreviewed sweep still reopens the dialog.
+- PR Steward's "Update from base" step now resolves conflicts with `Edit` and `npm version` instead of `git checkout --theirs`, so a version or changelog collision is fixed without a permission prompt, and notes which git calls need the sandbox off.
 
 ## [1.79.0] - 2026-12-10
 
