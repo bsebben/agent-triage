@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.78.0] - 2026-12-10
+
+### Added
+
+- PR Steward now prints a status block while it works: auto-merge, whether the repo requires an up-to-date branch and whether the branch is, CI counts, approval, unresolved bot threads, and what is left. When nothing is left for the steward to do it prints a GOOD TO GO banner listing what still waits on you. Only Blocker and Major bot threads block it; Minor ones and open human threads do not.
+
 ## [1.77.0] - 2026-12-09
 
 ### Added

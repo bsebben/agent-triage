@@ -12,7 +12,7 @@ Watches a PR of mine and keeps it moving until it merges, closes or the watch wi
 - `<PR url | number>` — optional; defaults to the current branch's PR (`gh pr view`).
 - `--for <hours>` — watch window, default 24.
 - `stop` — stop the watch for this PR (TaskStop the monitor, say so).
-- `status` — one-line state: time left, open failures, open threads, attempts used.
+- `status` — print the status block (see Status block), plus attempts used.
 - `--once` — one sweep only, no watcher.
 
 ## Hard rules
@@ -108,6 +108,14 @@ A cached `false` is re-queried if `BEHIND` shows up anyway. The file is user-own
 1. Fetch. If the PR has no reviews yet and only I have pushed to the branch, rebase onto the base (linear history); otherwise merge the base in (keeps approvals). Never force-push a branch that already has reviews.
 2. Resolve mechanical conflicts (imports, adjacent edits, lockfiles, generated files, changelog and version lines). Anything where the two sides change logic differently: stop, report the conflicting hunks, wait.
 3. Run the affected tests, push (`--force-with-lease` after a rebase only).
+
+## Status block
+
+`bash ${CLAUDE_PLUGIN_ROOT}/skills/pr-steward/scripts/status.sh <owner/repo> <pr> <deadline-epoch>` is read-only. It prints auto-merge, whether the repo requires an up-to-date branch and whether the branch is, CI counts, approval and thread counts, and what is left. When nothing is left for the steward to do it prints a `GOOD TO GO` banner, with whatever still waits on me (approval, approval gates, promoting the draft, enabling auto-merge).
+
+Run it after the initial sweep, on `CI_SETTLED`, `AUTOMERGE`, `BEHIND` and `CONFLICT`, after every push, and for `status`. Print its output unmodified inside a fenced code block, never paraphrased, and fence the `GOOD TO GO` banner the same way.
+
+What blocks `GOOD TO GO`: a failing or still-running non-gate check, a conflict, a branch that is behind when the repo requires it, an unresolved bot thread labeled Blocker or Major (or with no recognizable label), and `CHANGES_REQUESTED`. Minor and nit bot threads and open human threads do not block on their own; human feedback counts through the approval decision. Label patterns can be overridden with `PR_STEWARD_BLOCKING_RE` and `PR_STEWARD_MINOR_RE`.
 
 ## 3. Reporting
 
