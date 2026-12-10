@@ -30,7 +30,11 @@ function threads(...nodes) {
   return JSON.stringify({ data: { repository: { pullRequest: { reviewThreads: { nodes } } } } });
 }
 
-function runStatus({ checks = PASS, gates = "", merge = {}, threadNodes = [], rules, protection, policy } = {}) {
+const CURL_STUB = `#!/bin/bash
+echo "$CURL_OUT"
+`;
+
+function runStatus({ checks = PASS, gates = "", merge = {}, threadNodes = [], rules, protection, policy, env = {}, curlOut } = {}) {
   const root = mkdtempSync(join(tmpdir(), "pr-steward-status-"));
   try {
     const skill = join(root, "skill");
@@ -41,6 +45,8 @@ function runStatus({ checks = PASS, gates = "", merge = {}, threadNodes = [], ru
     mkdirSync(bin);
     writeFileSync(join(bin, "gh"), GH_STUB);
     chmodSync(join(bin, "gh"), 0o755);
+    writeFileSync(join(bin, "curl"), CURL_STUB);
+    chmodSync(join(bin, "curl"), 0o755);
     const policyFile = join(root, "repo-policy.json");
     if (policy) writeFileSync(policyFile, JSON.stringify(policy));
     const r = spawnSync(join(skill, "scripts/status.sh"), ["o/r", "1"], {
@@ -55,6 +61,9 @@ function runStatus({ checks = PASS, gates = "", merge = {}, threadNodes = [], ru
         GH_MERGEABLE: merge.mergeable ?? "MERGEABLE",
         GH_DRAFT: String(merge.draft ?? false),
         GH_DECISION: merge.decision ?? "APPROVED",
+        BUILDKITE_API_TOKEN: "",
+        CURL_OUT: curlOut ?? "",
+        ...env,
         ...(rules ? { GH_RULES: rules } : {}),
         ...(protection ? { GH_PROTECTION: protection } : {}),
       },
@@ -125,6 +134,51 @@ describe("pr-steward status.sh", () => {
     assert.match(r.stdout, /│ CI\s+│ ❌\s+│ 1 passing, 1 running, 1 failing: unit/);
     assert.match(r.stdout, /Left to do\s+fix 1 failing check\(s\); wait for 1 running check\(s\)/);
     assert.doesNotMatch(r.stdout, /GOOD TO GO/);
+  });
+
+  describe("manual retry", () => {
+    const BUILD = "https://buildkite.com/my-org/my-pipeline/builds/42";
+    const failed = (name, link) => JSON.stringify([{ name, bucket: "fail", link }]);
+
+    it("asks for a manual retry with the build link when a Buildkite check fails", () => {
+      const r = runStatus({ checks: failed("buildkite/my-pipeline", BUILD) });
+      assert.match(r.stdout, new RegExp(`Needs manual retry\\s+${BUILD}`));
+      assert.match(r.stdout, /read-only Buildkite access and can't retry/);
+      assert.match(r.stdout, /"Retry failures"/);
+      assert.match(r.stdout, /BUILDKITE_API_TOKEN/);
+    });
+
+    it("lists a build once when several failing checks share it", () => {
+      const checks = JSON.stringify([
+        { name: "a", bucket: "fail", link: BUILD },
+        { name: "b", bucket: "fail", link: BUILD },
+      ]);
+      const r = runStatus({ checks });
+      assert.equal(r.stdout.split(BUILD).length - 1, 1);
+    });
+
+    it("does not ask for a manual retry for a failure outside Buildkite", () => {
+      const r = runStatus({ checks: failed("lint", "https://github.com/o/r/actions/runs/1/job/2") });
+      assert.doesNotMatch(r.stdout, /Needs manual retry/);
+    });
+
+    it("does not ask for a manual retry when nothing failed", () => {
+      assert.doesNotMatch(runStatus().stdout, /Needs manual retry/);
+    });
+
+    it("names jobs stuck in waiting when an API token is set", () => {
+      const jobs = JSON.stringify({
+        jobs: [
+          { type: "script", state: "failed", name: "render-test" },
+          { type: "script", state: "waiting", name: "render" },
+          { type: "script", state: "waiting_failed", step_key: "deploy-preview" },
+          { type: "waiter", state: "passed" },
+        ],
+      });
+      const r = runStatus({ checks: failed("buildkite/my-pipeline", BUILD), env: { BUILDKITE_API_TOKEN: "t" }, curlOut: jobs });
+      assert.match(r.stdout, /Stuck in waiting\s+build #42: render, deploy-preview/);
+      assert.doesNotMatch(r.stdout, /BUILDKITE_API_TOKEN/);
+    });
   });
 
   it("keeps listed gates out of failing and running, and still says good to go", () => {

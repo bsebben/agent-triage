@@ -73,7 +73,10 @@ Detection is parallel and read-only; changes are serial because they all land on
 Evidence rule: only a failure whose logs name a concrete cause (failing test, lint or type error, compile error) that traces to files in the diff is fixable. Anything else is "unknown": report once, treat as pending, do not retry.
 
 1. Read the failing job's log (`gh run view --log-failed`, or the CI provider's build page for external checks).
-2. A flake or infrastructure error (timeout, runner lost, network): re-run once. A second failure of the same check is a real finding.
+2. A flake or infrastructure error (timeout, runner lost, network, nothing in the log tied to the diff): re-run once. A log that names a cause tied to the diff is not a flake, so never ask for a retry there.
+   - GitHub Actions: `gh run rerun --failed`.
+   - Buildkite: the steward's access is read-only and has no retry tool, so do not skip the retry silently. Surface it as a manual-retry request: the status block's `Needs manual retry` line carries the build link. Name any jobs stuck in `waiting` behind the failed one (read the build with the Buildkite MCP if `status.sh` could not), send a `PushNotification` if available, and wait for the human to press "Retry failures".
+   - A second failure of the same check after a retry is a real finding.
 3. A real cause: fix in the worktree, run the affected tests, commit in the repo's commit style, then push.
 4. Maximum 2 attempts per distinct failure (same check name and same error). After that: report `blocked`, send a `PushNotification` if available, stop trying that failure.
 5. If a local pre-push review tool is on `PATH`, run it before pushing a code change and fix its blockers and majors first. If none is installed, skip silently.
@@ -111,7 +114,7 @@ A cached `false` is re-queried if `BEHIND` shows up anyway. The file is user-own
 
 ## Status block
 
-`bash ${CLAUDE_PLUGIN_ROOT}/skills/pr-steward/scripts/status.sh <owner/repo> <pr> <deadline-epoch>` is read-only. It prints a table of auto-merge, draft state, whether the repo requires an up-to-date branch and whether the branch is, CI counts, approval and thread counts, each with a status mark (✅ clear, ⏳ in progress, 👀 waiting on me, ❌ the steward must fix it). Auto-merge is shown as a neutral state and never blocks. When nothing is left for the steward to do it prints a `GOOD TO GO` banner, with whatever still waits on me (approval, approval gates, promoting the draft, a behind branch that needs auto-merge on before the steward will update it).
+`bash ${CLAUDE_PLUGIN_ROOT}/skills/pr-steward/scripts/status.sh <owner/repo> <pr> <deadline-epoch>` is read-only. It prints a table of auto-merge, draft state, whether the repo requires an up-to-date branch and whether the branch is, CI counts, approval and thread counts, each with a status mark (✅ clear, ⏳ in progress, 👀 waiting on me, ❌ the steward must fix it). Auto-merge is shown as a neutral state and never blocks. A failing Buildkite check adds a `Needs manual retry` line under `Left to do` with a short link to the build (a terminal hyperlink when stdout is a TTY, the plain URL otherwise), a note that the steward cannot retry, and, when `BUILDKITE_API_TOKEN` is set, a `Stuck in waiting` line naming jobs left waiting behind the failure. When nothing is left for the steward to do it prints a `GOOD TO GO` banner, with whatever still waits on me (approval, approval gates, promoting the draft, a behind branch that needs auto-merge on before the steward will update it).
 
 Run it after the initial sweep, on `CI_SETTLED`, `AUTOMERGE`, `BEHIND` and `CONFLICT`, after every push, and for `status`. Print its output unmodified inside a fenced code block, never paraphrased, and fence the `GOOD TO GO` banner the same way.
 
