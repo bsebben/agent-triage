@@ -65,15 +65,18 @@ Detection is parallel and read-only; changes are serial because they all land on
 | `CONFLICT` | Branch conflicts with its base | Update from base per below. |
 | `BEHIND` | Base moved | Update from base only if the up-to-date policy below says to; otherwise note it once and wait. |
 | `AUTOMERGE` | Auto-merge was just turned on | Re-evaluate the up-to-date policy: if the branch is behind and the repo requires it, update now. |
-| `MERGED` / `CLOSED` | Done | Summarize, stop, suggest `ExitWorktree` and cleaning up the worktree. |
-| `EXPIRED` | Watch window up | Summarize open items, stop. |
+| `MERGED` / `CLOSED` | Done | Summarize, stop, run `record-verdict.sh prune`, suggest `ExitWorktree` and cleaning up the worktree. |
+| `EXPIRED` | Watch window up | Summarize open items, stop, run `record-verdict.sh prune`. |
 
 ### CI failures
 
 Evidence rule: only a failure whose logs name a concrete cause (failing test, lint or type error, compile error) that traces to files in the diff is fixable. Anything else is "unknown": report once, treat as pending, do not retry.
 
 1. Read the failing job's log (`gh run view --log-failed`, or the CI provider's build page for external checks).
-2. A flake or infrastructure error (timeout, runner lost, network): re-run once. A second failure of the same check is a real finding.
+2. A flake or infrastructure error (timeout, runner lost, network, nothing in the log tied to the diff): re-run once. A log that names a cause tied to the diff is not a flake, so never ask for a retry there.
+   - GitHub Actions: `gh run rerun --failed`.
+   - Buildkite: the steward's access is read-only and has no retry tool, so do not skip the retry silently. Record what you concluded about each failing build with `bash ${CLAUDE_PLUGIN_ROOT}/skills/pr-steward/scripts/record-verdict.sh <owner/repo> <pr> <build-url> <flaky|real> <one-line reason>`, once per build, so the status block can show it. For a `flaky` build the block's `Needs manual retry` line carries the build link: name any jobs stuck in `waiting` behind the failed one (read the build with the Buildkite MCP if `status.sh` could not), send a `PushNotification` if available, and wait for the human to press "Retry failures". For a `real` build no retry is requested and you fix it. Until a build has a verdict the block shows it as not analysed yet, so never leave one unrecorded.
+   - A second failure of the same check after a retry is a real finding.
 3. A real cause: fix in the worktree, run the affected tests, commit in the repo's commit style, then push.
 4. Maximum 2 attempts per distinct failure (same check name and same error). After that: report `blocked`, send a `PushNotification` if available, stop trying that failure.
 5. If a local pre-push review tool is on `PATH`, run it before pushing a code change and fix its blockers and majors first. If none is installed, skip silently.
@@ -123,7 +126,7 @@ A cached `false` is re-queried if `BEHIND` shows up anyway. The file is user-own
 
 ## Status block
 
-`bash ${CLAUDE_PLUGIN_ROOT}/skills/pr-steward/scripts/status.sh <owner/repo> <pr> <deadline-epoch>` is read-only. It prints a table of auto-merge, draft state, whether the repo requires an up-to-date branch and whether the branch is, CI counts, approval and thread counts, each with a status mark (✅ clear, ⏳ in progress, 👀 waiting on me, ❌ the steward must fix it). Auto-merge is shown as a neutral state and never blocks. When nothing is left for the steward to do it prints a `GOOD TO GO` banner, with whatever still waits on me (approval, approval gates, promoting the draft, a behind branch that needs auto-merge on before the steward will update it).
+`bash ${CLAUDE_PLUGIN_ROOT}/skills/pr-steward/scripts/status.sh <owner/repo> <pr> <deadline-epoch>` is read-only. It prints a table of auto-merge, draft state, whether the repo requires an up-to-date branch and whether the branch is, CI counts, approval and thread counts, each with a status mark (✅ clear, ⏳ in progress, 👀 waiting on me, ❌ the steward must fix it). Auto-merge is shown as a neutral state and never blocks. A failing Buildkite build is shown according to the verdict recorded for it (`ci-verdicts.tsv` in the plugin data directory, 24 hours, ignored once the check's description changes). A `flaky` build adds a `Needs manual retry` line under `Left to do` with a short link to the build (a terminal hyperlink when stdout is a TTY, the plain URL otherwise), the reason, a note that the steward cannot retry, and, when `BUILDKITE_API_TOKEN` is set, a `Stuck in waiting` line naming jobs left waiting behind the failure. A `real` build shows as `Failing build`, being fixed, and a build with no verdict shows as `Failing build`, not analysed yet. When nothing is left for the steward to do it prints a `GOOD TO GO` banner, with whatever still waits on me (approval, approval gates, promoting the draft, a behind branch that needs auto-merge on before the steward will update it).
 
 Run it after the initial sweep, on `CI_SETTLED`, `AUTOMERGE`, `BEHIND` and `CONFLICT`, after every push, and for `status`. Print its output unmodified inside a fenced code block, never paraphrased, and fence the `GOOD TO GO` banner the same way.
 

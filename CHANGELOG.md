@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.80.0] - 2026-12-10
+
+### Added
+
+- PR Steward's status block now shows a `Needs manual retry` line with a short link to the build when the steward judged a failing Buildkite build flaky, says the steward can't retry it, and, when `BUILDKITE_API_TOKEN` is set, names jobs stuck in `waiting` behind the failure. A build judged a real failure shows as being fixed, with no retry request, and one not yet analysed is shown as such. The steward records each verdict with the new `record-verdict.sh`, which expires entries after 24 hours, and the skill's "CI failures" step now surfaces the retry request instead of silently skipping it.
+
 ## [1.79.1] - 2026-12-10
 
 ### Changed
