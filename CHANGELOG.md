@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.87.0] - 2026-12-15
+
+### Added
+
+- Pinned workspaces: a "pin" action on workspace cards (including those in the Dismissed drawer) moves a long-lived workspace into a "Pinned" strip at the top of the Workspaces tab. Each pinned workspace is a pill that focuses it in cmux; only the one you're currently in opens into its card. Pinned workspaces stay out of the pending counts and session limit, and "unpin" returns one to its group.
+
+### Changed
+
+- Recent directories moved out of the workspace list into a "Recent" dropdown in the toolbar, with New Session and New Terminal buttons per directory. It closes when you click elsewhere.
+- The default for `maxRecentGroups` is now 8 (was 4). Existing `config.json` values are unchanged.
+- Dismissed workspaces are now compact, non-clickable rows (age, restore and close only) styled like the old Recent directories rows. Pin, dismiss, restore and close are icons with hover text instead of text links.
+
 ## [1.86.0] - 2026-12-10
 
 ### Added

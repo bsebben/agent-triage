@@ -392,4 +392,69 @@ describe("Queue", () => {
       await unlink(tmpFile).catch(() => {});
     }
   });
+
+  describe("pinning", () => {
+    beforeEach(() => {
+      queue.upsert({ id: "A", category: "permission", workspaceId: "W1", workspaceTitle: "Alpha", workspaceDir: `${HOME}/workspace/a`, body: "approve?" });
+      queue.upsert({ id: "B", category: "running", workspaceId: "W2", workspaceTitle: "Bravo", workspaceDir: `${HOME}/workspace/b`, body: "" });
+    });
+
+    it("moves a pinned item out of items(), grouped() and the pending stats", () => {
+      queue.pin("A");
+      assert.deepEqual(queue.items().map((i) => i.id), ["B"]);
+      assert.deepEqual(queue.pinnedItems().map((i) => i.id), ["A"]);
+      assert.deepEqual(queue.grouped().groups.flatMap((g) => g.items.map((i) => i.id)), ["B"]);
+      const stats = queue.stats();
+      assert.equal(stats.total, 1);
+      assert.equal(stats.pending, 0);
+      assert.equal(stats.pinned, 1);
+    });
+
+    it("unpin returns the item to items()", () => {
+      queue.pin("A");
+      queue.unpin("A");
+      assert.deepEqual(queue.pinnedItems(), []);
+      assert.equal(queue.items().length, 2);
+    });
+
+    it("pinning a dismissed item takes it out of the dismissed list", () => {
+      queue.dismiss("A");
+      queue.pin("A");
+      assert.deepEqual(queue.dismissedItems(), []);
+      assert.deepEqual(queue.pinnedItems().map((i) => i.id), ["A"]);
+    });
+
+    it("dismissing a pinned item unpins it", () => {
+      queue.pin("A");
+      queue.dismiss("A");
+      assert.deepEqual(queue.pinnedItems(), []);
+      assert.deepEqual(queue.dismissedItems().map((i) => i.id), ["A"]);
+    });
+
+    it("keeps the pinned flag when the item is upserted again", () => {
+      queue.pin("A");
+      queue.upsert({ id: "A", category: "idle", workspaceId: "W1", workspaceTitle: "Alpha", body: "done" });
+      assert.deepEqual(queue.pinnedItems().map((i) => i.category), ["idle"]);
+    });
+
+    it("sorts pinned items by title", () => {
+      queue.pin("B");
+      queue.pin("A");
+      assert.deepEqual(queue.pinnedItems().map((i) => i.workspaceTitle), ["Alpha", "Bravo"]);
+    });
+
+    it("persists pinned items across save/load", async () => {
+      const tmpFile = join(tmpdir(), `queue-pin-test-${Date.now()}.json`);
+      try {
+        queue.pin("A");
+        await queue.save(tmpFile);
+        const loaded = new Queue();
+        await loaded.load(tmpFile);
+        assert.deepEqual(loaded.pinnedItems().map((i) => i.id), ["A"]);
+        assert.deepEqual(loaded.items().map((i) => i.id), ["B"]);
+      } finally {
+        await unlink(tmpFile).catch(() => {});
+      }
+    });
+  });
 });

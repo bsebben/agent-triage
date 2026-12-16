@@ -13,7 +13,7 @@ const RECONNECT_DELAY_MS = 2000;
 // even if the browser hasn't noticed.
 const STALE_AFTER_MS = 60000;
 const LIVENESS_CHECK_MS = 10000;
-let state = { groups: [], recentGroups: [], dismissed: [], stats: { total: 0, pending: 0, idle: 0, dismissed: 0 } };
+let state = { groups: [], recentGroups: [], dismissed: [], pinned: [], stats: { total: 0, pending: 0, idle: 0, dismissed: 0, pinned: 0 } };
 let renaming = false;
 let pendingReload = false;
 let serverBootId = null;
@@ -146,6 +146,9 @@ function applyCloses() {
     if (state.dismissed) {
       state.dismissed = state.dismissed.filter((item) => item.workspaceId !== wsId);
     }
+    if (state.pinned) {
+      state.pinned = state.pinned.filter((item) => item.workspaceId !== wsId);
+    }
   }
 }
 
@@ -158,7 +161,7 @@ function applyRenames() {
         if (item.workspaceId === wsId) item.workspaceTitle = title;
       }
     }
-    for (const item of (state.dismissed || [])) {
+    for (const item of [...(state.dismissed || []), ...(state.pinned || [])]) {
       if (item.workspaceId === wsId) item.workspaceTitle = title;
     }
   }
@@ -364,7 +367,7 @@ function toggleGroup(header) {
 let selectedIndex = -1;
 
 function getVisibleCards() {
-  return [...document.querySelectorAll(".group:not(.dismissed-group) .card")];
+  return [...document.querySelectorAll(".pinned-strip .card, .group:not(.dismissed-group) .card")];
 }
 
 function clearKeyboardFocus() {
@@ -382,6 +385,10 @@ function updateKeyboardSelection(index) {
   card.classList.add("keyboard-focus");
   card.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
+
+document.addEventListener("click", (e) => {
+  if (recentMenuOpen && !e.target.closest(".recent-menu")) closeRecentMenu();
+});
 
 function syncShiftKey(e) {
   document.body.classList.toggle("shift-held", e.shiftKey);

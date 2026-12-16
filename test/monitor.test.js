@@ -438,6 +438,62 @@ describe("Monitor terminal detection", () => {
     assert.equal(queue.items().length, 0);
   });
 
+  it("keeps a workspace pinned when notification ID rotates, even if it now needs attention", async () => {
+    const state = {
+      notifications: [
+        { id: "notif-1", category: "idle", workspaceId: "W1", surfaceId: "S1", body: "done" },
+      ],
+      workspaces: [{ id: "W1", title: "claude-session", directory: "/home/user/project" }],
+    };
+    const cmuxApi = {
+      listNotifications: async () => state.notifications,
+      listWorkspaces: async () => state.workspaces,
+      listTerminals: async () => [],
+      listAgentStates: async () => toAgentStates(new Set(["W1"])),
+      listBypassWorkspaceIds: async () => new Set(),
+      readScreen: async () => null,
+    };
+    const monitor = new Monitor(queue, { cmuxApi });
+
+    await monitor.poll();
+    queue.pin("notif-1");
+
+    state.notifications = [
+      { id: "notif-2", category: "permission", workspaceId: "W1", surfaceId: "S1", body: "approve?" },
+    ];
+    await monitor.poll();
+
+    assert.equal(queue.items().length, 0, "pinned workspace should not resurface as an active card");
+    assert.deepEqual(queue.pinnedItems().map((i) => i.id), ["notif-2"]);
+  });
+
+  it("reaps a pinned item when its workspace no longer exists in cmux", async () => {
+    const state = {
+      notifications: [],
+      workspaces: [{ id: "W1", title: "claude-session", directory: "/home/user/project" }],
+      agentWorkspaceIds: new Set(["W1"]),
+    };
+    const cmuxApi = {
+      listNotifications: async () => state.notifications,
+      listWorkspaces: async () => state.workspaces,
+      listTerminals: async () => [],
+      listAgentStates: async () => toAgentStates(state.agentWorkspaceIds),
+      listBypassWorkspaceIds: async () => new Set(),
+      readScreen: async () => null,
+    };
+    const monitor = new Monitor(queue, { cmuxApi });
+
+    await monitor.poll();
+    queue.pin("synthetic-W1");
+    assert.equal(queue.pinnedItems().length, 1);
+
+    state.workspaces = [];
+    state.agentWorkspaceIds = new Set();
+    await monitor.poll();
+
+    assert.equal(queue.pinnedItems().length, 0, "pinned item for a closed workspace should be reaped");
+  });
+
   it("sets bypassPermissions on synthetic running items", async () => {
     const cmuxApi = makeCmux({
       workspaces: [{ id: "W1", title: "claude-session", directory: "/home/user/project" }],
