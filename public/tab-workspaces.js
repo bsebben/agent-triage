@@ -114,7 +114,8 @@ function renderWorkspaces() {
 
   if (dismissed && dismissed.length > 0) {
     const dismissedCollapsed = collapsedGroups.has("Dismissed");
-    html += `<div class="group dismissed-group">
+    html += `<div class="dismissed-drawer-spacer"></div>
+    <div class="group dismissed-group dismissed-drawer">
       <div class="group-header" onclick="toggleGroup(this)">
         <span class="chevron${dismissedCollapsed ? " collapsed" : ""}">\u25bc</span> <span>Dismissed</span>
         <span class="count">(${dismissed.length})</span>

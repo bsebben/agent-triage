@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.88.0] - 2026-12-16
+
+### Changed
+
+- The Dismissed section is now a drawer docked to the bottom of the Workspaces tab. It starts collapsed, scrolls when open, and collapses when you click outside it.
+
 ## [1.87.0] - 2026-12-15
 
 ### Added
