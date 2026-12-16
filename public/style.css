@@ -837,6 +837,30 @@ body.shift-held .row-workspace-link.closable .pill-label-dangerous { display: in
   font-size: 12px;
 }
 
+/* Docked to the bottom of the viewport, mirroring body's centered 500px column. */
+.dismissed-drawer {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(500px, 100%);
+  margin-bottom: 0;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.35);
+  z-index: 5;
+}
+
+.dismissed-drawer .group-items {
+  max-height: 40vh;
+  overflow-y: auto;
+  padding: 0 8px 8px;
+}
+
+.dismissed-drawer-spacer {
+  height: 40px;
+}
+
 .card-dismissed {
   flex-direction: row;
   align-items: center;
