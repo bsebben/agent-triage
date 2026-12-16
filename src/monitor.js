@@ -288,7 +288,18 @@ export class Monitor {
       for (const item of this.#queue.dismissedItems()) {
         if (item.workspaceId) dismissedByWs.set(item.workspaceId, item);
       }
+      const pinnedByWs = new Map();
+      for (const item of this.#queue.pinnedItems()) {
+        if (item.workspaceId) pinnedByWs.set(item.workspaceId, item);
+      }
       for (const item of this.#queue.items()) {
+        const prevPinned = pinnedByWs.get(item.workspaceId);
+        if (prevPinned && prevPinned.id !== item.id) {
+          // Unlike dismissed items, pinned ones stay pinned even on escalation.
+          this.#queue.pin(item.id);
+          this.#queue.remove(prevPinned.id);
+          continue;
+        }
         const prev = dismissedByWs.get(item.workspaceId);
         if (!prev || prev.id === item.id) continue;
         const escalated = ATTENTION.has(item.category) && !ATTENTION.has(prev.category);
@@ -305,10 +316,11 @@ export class Monitor {
         }
       }
 
-      // Reap dismissed items whose workspace cmux no longer reports. Otherwise a
-      // card for a closed workspace lingers forever in the Dismissed list and
-      // can't be cleared — "close" only acts on a live cmux workspace.
-      for (const item of this.#queue.dismissedItems()) {
+      // Reap dismissed and pinned items whose workspace cmux no longer reports.
+      // Otherwise a card for a closed workspace lingers forever in the
+      // Dismissed list or Pinned strip and can't be cleared — "close" only
+      // acts on a live cmux workspace.
+      for (const item of [...this.#queue.dismissedItems(), ...this.#queue.pinnedItems()]) {
         if (!item.workspaceId || !knownWorkspaceIds.has(item.workspaceId)) {
           this.#queue.remove(item.id);
         }
@@ -355,6 +367,7 @@ export class Monitor {
     // dismissed before some other item sorts ahead of it).
     const withoutHost = (ids) => ids.filter((id) => id !== dashboardWsId);
     const desiredIds = [
+      ...withoutHost(this.#queue.pinnedItems().map((i) => i.workspaceId)),
       ...withoutHost(this.#queue.grouped().groups.flatMap((g) => g.items.map((i) => i.workspaceId))),
       ...withoutHost(this.#queue.dismissedItems().map((i) => i.workspaceId)),
       dashboardWsId,

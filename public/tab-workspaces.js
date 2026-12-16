@@ -59,6 +59,7 @@ function expandActiveGroup() {
 
 function renderWorkspaces() {
   const { groups, dismissed, recentGroups } = state;
+  const pinned = state.pinned || [];
   const atLimit = isAtWorkspaceLimit();
 
   saveCollapseState();
@@ -73,12 +74,15 @@ function renderWorkspaces() {
     <button class="btn-new-workspace btn-new-session" onclick="newSession(undefined, event.shiftKey)" data-tip="New Session" data-tip-dangerous="New Session (dangerously)"${disabledAttr}>${claudeIcon()}</button>
     <button class="btn-new-workspace" onclick="newWorkspace()" data-tip="New Terminal"${disabledAttr}>&gt;_</button>
     <button class="btn-new-workspace btn-refresh-all" onclick="refreshAllSessions(event.shiftKey)" data-tip="Refresh All Sessions" data-tip-dangerous="Refresh All (convert all to dangerous)"${refreshAllDisabled}>${refreshAllLabel}</button>
+    ${renderRecentMenu(recentGroups, disabledAttr)}
   </div>`;
 
-  if (groups.length === 0 && (!recentGroups || recentGroups.length === 0) && (!dismissed || dismissed.length === 0)) {
+  if (groups.length === 0 && pinned.length === 0 && (!dismissed || dismissed.length === 0)) {
     queue.innerHTML = html + `<div class="empty-state">No agent activity detected</div>`;
     return;
   }
+
+  html += renderPinnedStrip(pinned);
 
   html += groups
     .map(
@@ -108,28 +112,6 @@ function renderWorkspaces() {
     )
     .join("");
 
-  if (recentGroups && recentGroups.length > 0) {
-    if (groups.length > 0) {
-      html += `<div class="recent-divider"><span>Recent directories</span></div>`;
-    }
-    html += recentGroups
-      .map((g) => {
-        const title = g.title || "Unknown";
-        const dir = g.directory || "";
-        const ago = g.lastSeenAt ? ` (${timeAgo(g.lastSeenAt)})` : "";
-        return `<div class="group recent-group">
-        <div class="group-header">
-          <span>${escapeHtml(title)}<span class="recent-ago">${ago}</span></span>
-          <span class="group-actions">
-            <button class="btn-group-add btn-new-session" data-cwd="${escapeHtml(dir)}" onclick="newSession(this.dataset.cwd, event.shiftKey)" data-tip="New Session" data-tip-dangerous="New Session (dangerously)"${disabledAttr}>${claudeIcon()}</button>
-            <button class="btn-group-add" data-cwd="${escapeHtml(dir)}" onclick="newWorkspace(this.dataset.cwd)" data-tip="New Terminal"${disabledAttr}>&gt;_</button>
-          </span>
-        </div>
-      </div>`;
-      })
-      .join("");
-  }
-
   if (dismissed && dismissed.length > 0) {
     const dismissedCollapsed = collapsedGroups.has("Dismissed");
     html += `<div class="group dismissed-group">
@@ -142,6 +124,57 @@ function renderWorkspaces() {
   }
 
   queue.innerHTML = html;
+}
+
+let recentMenuOpen = false;
+
+function renderRecentMenu(recentGroups, disabledAttr) {
+  if (!recentGroups || recentGroups.length === 0) return "";
+  const rows = recentGroups
+    .map((g) => {
+      const title = g.title || "Unknown";
+      const dir = g.directory || "";
+      const ago = g.lastSeenAt ? `<span class="recent-ago">${timeAgo(g.lastSeenAt)}</span>` : "";
+      return `<div class="recent-row">
+        <span class="recent-row-title" title="${escapeHtml(dir)}">${escapeHtml(title)}</span>${ago}
+        <span class="recent-row-actions">
+          <button class="btn-group-add btn-new-session" data-cwd="${escapeHtml(dir)}" onclick="closeRecentMenu();newSession(this.dataset.cwd, event.shiftKey)" data-tip="New Session" data-tip-dangerous="New Session (dangerously)"${disabledAttr}>${claudeIcon()}</button>
+          <button class="btn-group-add" data-cwd="${escapeHtml(dir)}" onclick="closeRecentMenu();newWorkspace(this.dataset.cwd)" data-tip="New Terminal"${disabledAttr}>&gt;_</button>
+        </span>
+      </div>`;
+    })
+    .join("");
+  return `<span class="recent-menu">
+    <button class="btn-new-workspace${recentMenuOpen ? " active" : ""}" onclick="toggleRecentMenu(event)">Recent &#9662;</button>
+    ${recentMenuOpen ? `<div class="recent-dropdown">${rows}</div>` : ""}
+  </span>`;
+}
+
+function toggleRecentMenu(event) {
+  event.stopPropagation();
+  recentMenuOpen = !recentMenuOpen;
+  render();
+}
+
+function closeRecentMenu() {
+  recentMenuOpen = false;
+  render();
+}
+
+function renderPinnedStrip(pinned) {
+  if (pinned.length === 0) return "";
+  const pills = pinned
+    .map((i) => {
+      const title = i.workspaceTitle || "Unknown";
+      const active = i.workspaceSelected ? " active" : "";
+      return `<button class="pin-pill${active}" type="button" data-workspace-id="${escapeHtml(i.workspaceId)}" title="${escapeHtml(title)}" onclick="focusAgent(this.dataset.workspaceId)">${escapeHtml(title)}</button>`;
+    })
+    .join("");
+  const open = pinned.find((i) => i.workspaceSelected);
+  return `<div class="pinned-strip">
+    <div class="pin-pills"><span class="pin-label">Pinned</span>${pills}</div>
+    ${open ? renderCard(open, { isPinned: true }) : ""}
+  </div>`;
 }
 
 function categoryIcon(cat) {
@@ -158,7 +191,7 @@ function isGenericBody(body) {
   return GENERIC_BODIES.includes(body.toLowerCase().trim());
 }
 
-function renderCard(item, { isDismissed = false } = {}) {
+function renderCard(item, { isDismissed = false, isPinned = false } = {}) {
   const selectedClass = item.workspaceSelected ? " selected" : "";
 
   const cardTitle = item.workspaceTitle || "Unknown";
@@ -172,15 +205,30 @@ function renderCard(item, { isDismissed = false } = {}) {
     ? ""
     : `<a class="card-edit" data-workspace-id="${escapeHtml(item.workspaceId)}" data-title="${escapeHtml(cardTitle)}" onclick="event.stopPropagation();startRename(this,this.dataset.workspaceId,this.dataset.title)">&#9998;</a>`;
 
+  const PIN_SHAPE = `<path d="M9.8 1.5a.7.7 0 0 1 .5.2l4 4a.7.7 0 0 1-.2 1.1l-1.4.6-2.2 2.2.2 2.3a.7.7 0 0 1-.2.6l-.7.7a.7.7 0 0 1-1 0L6.2 10.6l-3.5 3.5-.8-.8 3.5-3.5-2.8-2.8a.7.7 0 0 1 0-1l.7-.7a.7.7 0 0 1 .6-.2l2.3.2 2.2-2.2.6-1.4a.7.7 0 0 1 .6-.4z" fill="currentColor"/>`;
+  const EYE_SHAPE = `<path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/><circle cx="8" cy="8" r="2"/>`;
+  const SLASH = `<path d="M2 2l12 12"/>`;
+  const iconLink = (label, fn, shapes) =>
+    `<a class="card-icon-btn" data-tip="${label}" onclick="event.stopPropagation();${fn}('${item.id}')"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg" aria-label="${label}">${shapes}</svg></a>`;
+  const pinBtn = iconLink("Pin", "pin", PIN_SHAPE);
   const dismissBtn = item.isHost
     ? ""
-    : isDismissed
-      ? `<a class="card-dismiss" onclick="event.stopPropagation();restore('${item.id}')">restore</a>`
-      : `<a class="card-dismiss" onclick="event.stopPropagation();dismiss('${item.id}')">dismiss</a>`;
+    : isPinned
+      ? iconLink("Unpin", "unpin", PIN_SHAPE + SLASH)
+      : isDismissed
+        ? iconLink("Restore", "restore", EYE_SHAPE)
+        : pinBtn + iconLink("Dismiss", "dismiss", EYE_SHAPE + SLASH);
 
   const closeBtn = item.isHost
     ? ""
-    : `<a class="card-close" onclick="event.stopPropagation();closeWorkspace('${item.workspaceId}')">close</a>`;
+    : `<a class="card-close" data-tip="Close" onclick="event.stopPropagation();closeWorkspace('${item.workspaceId}')"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" xmlns="http://www.w3.org/2000/svg" aria-label="Close"><circle cx="8" cy="8" r="6.5"/><path d="M5.5 5.5l5 5M10.5 5.5l-5 5"/></svg></a>`;
+
+  if (isDismissed) {
+    return `<div class="card card-dismissed" data-workspace-id="${escapeHtml(item.workspaceId)}">
+    <span class="card-dismissed-text"><span class="card-title">${escapeHtml(cardTitle)}</span>${subtitle ? `<span class="card-dismissed-branch">${escapeHtml(subtitle)}</span>` : ""}${item.createdAt ? `<span class="card-dismissed-age">${timeAgo(item.createdAt)}</span>` : ""}</span>
+    <span class="card-actions-right">${dismissBtn}${closeBtn}</span>
+  </div>`;
+  }
 
   const serverRefreshing = (state.refreshing || []).includes(item.workspaceId);
   const isRefreshable = !item.isHost && !isDismissed && item.category !== "terminal";
@@ -288,6 +336,14 @@ async function dismiss(id) {
 
 async function restore(id) {
   await apiPost("restore", { id });
+}
+
+async function pin(id) {
+  await apiPost("pin", { id });
+}
+
+async function unpin(id) {
+  await apiPost("unpin", { id });
 }
 
 async function refreshOneSession(workspaceId, dangerous) {

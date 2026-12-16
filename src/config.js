@@ -15,7 +15,7 @@ const DEFAULTS = {
   port: 7777,
   defaultDirectory: "~/workspace",
   maxSessions: null,
-  maxRecentGroups: 4,
+  maxRecentGroups: 8,
   showRecentGroups: true,
   cmux: { binary: null, socket: null },
 };

@@ -45,6 +45,7 @@ export class Queue {
       ...item,
       dismissed: existing?.dismissed || false,
       dismissedAt: existing?.dismissedAt || null,
+      pinned: existing?.pinned || false,
       updatedAt: Date.now(),
       createdAt: existing?.createdAt || Date.now(),
     });
@@ -53,7 +54,23 @@ export class Queue {
   dismiss(id) {
     const item = this.#items.get(id);
     if (item) {
-      this.#items.set(id, { ...item, dismissed: true, dismissedAt: Date.now() });
+      this.#items.set(id, { ...item, dismissed: true, dismissedAt: Date.now(), pinned: false });
+    }
+  }
+
+  // Pinned and dismissed are mutually exclusive: pinning something in the
+  // Dismissed drawer moves it out, and dismissing a pinned item unpins it.
+  pin(id) {
+    const item = this.#items.get(id);
+    if (item && !item.isHost) {
+      this.#items.set(id, { ...item, pinned: true, dismissed: false, dismissedAt: null });
+    }
+  }
+
+  unpin(id) {
+    const item = this.#items.get(id);
+    if (item) {
+      this.#items.set(id, { ...item, pinned: false });
     }
   }
 
@@ -74,7 +91,7 @@ export class Queue {
 
   items() {
     return [...this.#items.values()]
-      .filter((i) => !i.dismissed)
+      .filter((i) => !i.dismissed && !i.pinned)
       .sort(
         (a, b) =>
           (PRIORITY[a.category] ?? 99) - (PRIORITY[b.category] ?? 99) ||
@@ -87,6 +104,12 @@ export class Queue {
     return [...this.#items.values()]
       .filter((i) => i.dismissed)
       .sort((a, b) => (b.dismissedAt || 0) - (a.dismissedAt || 0) || compareByWorkspaceId(a, b));
+  }
+
+  pinnedItems() {
+    return [...this.#items.values()]
+      .filter((i) => i.pinned)
+      .sort((a, b) => (a.workspaceTitle || "").localeCompare(b.workspaceTitle || "", undefined, { sensitivity: "base" }) || compareByWorkspaceId(a, b));
   }
 
   get recentDirCount() {
@@ -171,6 +194,7 @@ export class Queue {
       pending: active.filter((i) => !NON_PENDING.has(i.category)).length,
       idle: active.filter((i) => i.category === "idle").length,
       dismissed: dismissed.length,
+      pinned: this.pinnedItems().length,
     };
   }
 

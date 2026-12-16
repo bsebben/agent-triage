@@ -116,6 +116,7 @@ function getFullData() {
   return {
     ...queue.grouped(config.showRecentGroups ? config.maxRecentGroups : 0),
     dismissed: queue.dismissedItems(),
+    pinned: queue.pinnedItems(),
     stats: queue.stats(),
     maxSessions: config.maxSessions,
     sessionCount: getSessionCount(),
@@ -691,6 +692,20 @@ const server = createServer(async (req, res) => {
     if (req.url === "/api/restore" && req.method === "POST") {
       const { id } = await readBody(req);
       queue.restore(id);
+      broadcast();
+      return jsonResponse(res, { ok: true });
+    }
+
+    if (req.url === "/api/pin" && req.method === "POST") {
+      const { id } = await readBody(req);
+      queue.pin(id);
+      broadcast();
+      return jsonResponse(res, { ok: true });
+    }
+
+    if (req.url === "/api/unpin" && req.method === "POST") {
+      const { id } = await readBody(req);
+      queue.unpin(id);
       broadcast();
       return jsonResponse(res, { ok: true });
     }
