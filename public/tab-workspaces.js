@@ -127,16 +127,6 @@ function renderWorkspaces() {
   queue.innerHTML = html;
 }
 
-document.addEventListener("click", (e) => {
-  const drawer = document.querySelector(".dismissed-drawer");
-  if (!drawer || drawer.contains(e.target)) return;
-  const items = drawer.querySelector(".group-items");
-  if (!items || items.classList.contains("collapsed")) return;
-  items.classList.add("collapsed");
-  drawer.querySelector(".chevron").classList.add("collapsed");
-  collapsedGroups.add("Dismissed");
-});
-
 let recentMenuOpen = false;
 
 function renderRecentMenu(recentGroups, disabledAttr) {

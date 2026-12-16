@@ -388,6 +388,14 @@ function updateKeyboardSelection(index) {
 
 document.addEventListener("click", (e) => {
   if (recentMenuOpen && !e.target.closest(".recent-menu")) closeRecentMenu();
+
+  const drawer = document.querySelector(".dismissed-drawer");
+  if (!drawer || drawer.contains(e.target)) return;
+  const items = drawer.querySelector(".group-items");
+  if (!items || items.classList.contains("collapsed")) return;
+  items.classList.add("collapsed");
+  drawer.querySelector(".chevron").classList.add("collapsed");
+  collapsedGroups.add("Dismissed");
 });
 
 function syncShiftKey(e) {
