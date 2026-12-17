@@ -12,7 +12,7 @@ Watches a PR of mine and keeps it moving until it merges, closes or the watch wi
 - `<PR url | number>` — optional; defaults to the current branch's PR (`gh pr view`).
 - `--for <hours>` — watch window, default 24.
 - `stop` — stop the watch for this PR (TaskStop the monitor, say so).
-- `status` — print the status block (see Status block), plus attempts used.
+- `status` — print the status block (see Status block) in your reply, plus attempts used.
 - `--once` — one sweep only, no watcher.
 
 ## Hard rules
@@ -25,6 +25,18 @@ Watches a PR of mine and keeps it moving until it merges, closes or the watch wi
 - Never enable auto-merge, and never disable it. It is only ever read (`autoMergeRequest`); turning it on is mine to do.
 - Never open a new cmux workspace, pane or session (`cmux new-workspace`, `cmux new-pane`, a dispatch skill, a background agent in its own workspace). Loop in the session this was invoked from, using `Monitor` for the watch. Only the dashboard's Autopilot button starts a fresh session, and that session runs the whole watch itself.
 - Fail safe: when unsure whether something is a real failure, a gate, or a judgment call, report it and wait. Never push a speculative fix.
+
+## Showing the user
+
+The user does not see Monitor notifications, `<task-notification>` blocks or Bash tool output in their window. The only text they read from this skill is your own reply. So:
+
+- **Every watcher event gets a reply.** Start each reply to an event with one line saying what arrived and what you are doing about it ("CI_SETTLED: 2 passing, 1 failing"). Silence is a bug, including for events you ignore (`CI GATE`): say "gate pending, ignoring" in one line.
+- **The status block is printed by you, in your reply.** Run `status.sh` (below), then paste its stdout, character for character, into a fenced code block in the same reply. Never summarize it, and never assume running it was enough: a block that only appears in a Bash result was not shown.
+- Print the block at each of these moments, and say which one it is:
+  1. after the initial sweep (setup step 6);
+  2. on `CI_SETTLED`, `AUTOMERGE`, `BEHIND` and `CONFLICT`, after you have acted on the event;
+  3. after every push;
+  4. for `status`, and in the final summary.
 
 ## 1. Resolve and set up
 
@@ -43,6 +55,7 @@ Monitor(
 The watcher stays silent on everything that exists when it starts. Monitor caps one arm at 30 minutes: when it expires and the deadline has not passed, re-arm with the same arguments (its state persists, so nothing is replayed).
 
 5. Initial sweep. Detect in parallel: gather conflict/behind state, auto-merge state, failing checks and unresolved review findings in one batch of read-only calls. Then execute serially (see Order of work).
+6. Print the status block (see Showing the user), after the sweep and any fixes it led to. Do this before you end the turn, even when nothing needed doing.
 
 ## Order of work
 
@@ -60,12 +73,12 @@ Detection is parallel and read-only; changes are serial because they all land on
 | `CI GATE <name>` | Check listed in `gates.txt` | Ignore. Treat as pending on review. |
 | `CI GATE? <name>` | Probably a gate (name looks like one, or no description) | Apply the evidence rule once. If no concrete cause, report it as an unknown gate and ask whether to add it to `gates.txt`. |
 | `CI FAIL <name>` | Real-looking failure | Fix per below. |
-| `CI_SETTLED` | Nothing pending | Summarize: what is green, what is gate-pending, what is blocked. |
+| `CI_SETTLED` | Nothing pending | Summarize in one line, then print the status block. |
 | `COMMENT <id> <author> <where>: <text>` | New review comment, review or PR comment | Handle per Comments. |
-| `CONFLICT` | Branch conflicts with its base | Update from base per below. |
-| `BEHIND` | Base moved | Update from base only if the up-to-date policy below says to; otherwise note it once and wait. |
-| `AUTOMERGE` | Auto-merge was just turned on | Re-evaluate the up-to-date policy: if the branch is behind and the repo requires it, update now. |
-| `MERGED` / `CLOSED` | Done | Summarize, stop, run `record-verdict.sh prune`, suggest `ExitWorktree` and cleaning up the worktree. |
+| `CONFLICT` | Branch conflicts with its base | Update from base per below, then print the status block. |
+| `BEHIND` | Base moved | Update from base only if the up-to-date policy below says to; otherwise note it once and wait. Print the status block either way. |
+| `AUTOMERGE` | Auto-merge was just turned on | Re-evaluate the up-to-date policy: if the branch is behind and the repo requires it, update now. Print the status block. |
+| `MERGED` / `CLOSED` | Done | Print the final summary, stop, run `record-verdict.sh prune`, suggest `ExitWorktree` and cleaning up the worktree. |
 | `EXPIRED` | Watch window up | Summarize open items, stop, run `record-verdict.sh prune`. |
 
 ### CI failures
@@ -126,15 +139,17 @@ A cached `false` is re-queried if `BEHIND` shows up anyway. The file is user-own
 
 ## Status block
 
-`bash ${CLAUDE_PLUGIN_ROOT}/skills/pr-steward/scripts/status.sh <owner/repo> <pr> <deadline-epoch>` is read-only. It prints a table of auto-merge, draft state, whether the repo requires an up-to-date branch and whether the branch is, CI counts, approval and thread counts, each with a status mark (✅ clear, ⏳ in progress, 👀 waiting on me, ❌ the steward must fix it). Auto-merge is shown as a neutral state and never blocks. A failing Buildkite build is shown according to the verdict recorded for it (`ci-verdicts.tsv` in the plugin data directory, 24 hours, ignored once the check's description changes). A `flaky` build adds a `Needs manual retry` line under `Left to do` with a short link to the build (a terminal hyperlink when stdout is a TTY, the plain URL otherwise), the reason, a note that the steward cannot retry, and, when `BUILDKITE_API_TOKEN` is set, a `Stuck in waiting` line naming jobs left waiting behind the failure. A `real` build shows as `Failing build`, being fixed, and a build with no verdict shows as `Failing build`, not analysed yet. When nothing is left for the steward to do it prints a `GOOD TO GO` banner, with whatever still waits on me (approval, approval gates, promoting the draft, a behind branch that needs auto-merge on before the steward will update it).
+`bash ${CLAUDE_PLUGIN_ROOT}/skills/pr-steward/scripts/status.sh <owner/repo> <pr> <deadline-epoch>` is read-only. It prints a table of auto-merge, draft state, whether the repo requires an up-to-date branch and whether the branch is, CI counts, approval and thread counts, each with a status mark (`OK` clear, `WAIT` in progress, `YOU` waiting on me, `FIX` the steward must fix it). Auto-merge is shown as a neutral state and never blocks. A failing Buildkite build is shown according to the verdict recorded for it (`ci-verdicts.tsv` in the plugin data directory, 24 hours, ignored once the check's description changes). A `flaky` build adds a `Needs manual retry` line under `Left to do` with a short link to the build, the reason, a note that the steward cannot retry, and, when `BUILDKITE_API_TOKEN` is set, a `Stuck in waiting` line naming jobs left waiting behind the failure. A `real` build shows as `Failing build`, being fixed, and a build with no verdict shows as `Failing build`, not analysed yet. When nothing is left for the steward to do it prints a `GOOD TO GO` banner, with whatever still waits on me (approval, approval gates, promoting the draft, a behind branch that needs auto-merge on before the steward will update it).
 
-Run it after the initial sweep, on `CI_SETTLED`, `AUTOMERGE`, `BEHIND` and `CONFLICT`, after every push, and for `status`. Print its output unmodified inside a fenced code block, never paraphrased, and fence the `GOOD TO GO` banner the same way.
+Call it with no layout flags. Run from a Bash tool call stdout is not a TTY, so it prints plain ASCII at 80 columns with a bare URL, which is what the fenced block needs: a wide box table or emoji marks wrap and misalign in the window. Long cells wrap inside their column. `--width N` (or `PR_STEWARD_WIDTH`) changes the width, `--plain` / `--rich` force a layout. Use `--rich` only in an interactive terminal.
+
+Print it as described in Showing the user: unmodified inside a fenced code block, never paraphrased, and fence the `GOOD TO GO` banner the same way.
 
 What blocks `GOOD TO GO`: a failing or still-running non-gate check, a conflict, a branch that is behind when the repo requires it and auto-merge is on, an unresolved bot thread labeled Blocker or Major (or with no recognizable label), and `CHANGES_REQUESTED`. Minor and nit bot threads and open human threads do not block on their own; human feedback counts through the approval decision. Label patterns can be overridden with `PR_STEWARD_BLOCKING_RE` and `PR_STEWARD_MINOR_RE`.
 
 ## 3. Reporting
 
-- One short line per action taken ("Fixed lint in `x.ts`, pushed abc123", "Replied to @user, thread resolved").
+- One short line per action taken ("Fixed lint in `x.ts`, pushed abc123", "Replied to @user, thread resolved"), written in your reply, not only in a tool call or commit message.
 - On `blocked` or needs-human: `PushNotification` (if available) with the PR number and the one-line reason, then keep watching unrelated events.
 - `status` and the final summary list: time left, actions taken, items waiting on me.
 

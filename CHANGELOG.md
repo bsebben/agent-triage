@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.88.1] - 2026-12-17
+
+### Fixed
+
+- The PR steward's status block now fits 80 columns: `status.sh` prints plain ASCII with wrapped cells when piped, and takes `--width`, `--plain` and `--rich`.
+- The PR steward skill now tells the agent to print the status block and restate every watcher event in its own reply, since tool output and Monitor notifications are not shown in the window.
+
 ## [1.88.0] - 2026-12-16
 
 ### Changed

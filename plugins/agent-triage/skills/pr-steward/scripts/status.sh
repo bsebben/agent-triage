@@ -1,14 +1,39 @@
 #!/usr/bin/env bash
-# usage: status.sh <owner/repo> <pr> [deadline-epoch]
+# usage: status.sh [--plain|--rich] [--width N] <owner/repo> <pr> [deadline-epoch]
 # Read-only status block for a PR; prints a GOOD TO GO banner when nothing is left for the steward.
+#
+# Layout: when stdout is not a TTY (how the steward runs it) the output is plain ASCII, 80 columns,
+# with a bare URL for links, so it survives being pasted into a fenced block. On a TTY it uses box
+# drawing, emoji marks and terminal hyperlinks, sized to the terminal.
+#   --plain / --rich   force a layout (env PR_STEWARD_PLAIN=1|0)
+#   --width N          output width, minimum 60 (env PR_STEWARD_WIDTH)
 set -u
-
-repo=$1
-pr=$2
-deadline=${3:-}
 
 stdout_is_tty=0
 [ -t 1 ] && stdout_is_tty=1
+plain=$((1 - stdout_is_tty))
+case "${PR_STEWARD_PLAIN:-}" in 1) plain=1 ;; 0) plain=0 ;; esac
+width=${PR_STEWARD_WIDTH:-}
+positional=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --plain) plain=1 ;;
+    --rich) plain=0 ;;
+    --width) shift; width=${1:-} ;;
+    --width=*) width=${1#--width=} ;;
+    *) positional+=("$1") ;;
+  esac
+  shift
+done
+repo=${positional[0]:?usage: status.sh [--plain|--rich] [--width N] <owner/repo> <pr> [deadline-epoch]}
+pr=${positional[1]:?usage: status.sh [--plain|--rich] [--width N] <owner/repo> <pr> [deadline-epoch]}
+deadline=${positional[2]:-}
+
+if ! [[ "$width" =~ ^[0-9]+$ ]]; then
+  if [ "$stdout_is_tty" = 1 ]; then width=${COLUMNS:-$(tput cols 2>/dev/null)}; else width=80; fi
+  [[ "$width" =~ ^[0-9]+$ ]] || width=80
+fi
+[ "$width" -lt 60 ] && width=60
 here="$(cd "$(dirname "$0")/.." && pwd)"
 gates_file="${PR_STEWARD_GATES:-$here/gates.txt}"
 policy_file="${PR_STEWARD_POLICY:-${CLAUDE_PLUGIN_DATA:+$CLAUDE_PLUGIN_DATA/repo-policy.json}}"
@@ -78,7 +103,7 @@ build_verdict() {
 }
 
 hyperlink() {
-  if [ "$stdout_is_tty" = 1 ]; then printf '\e]8;;%s\e\\%s\e]8;;\e\\' "$1" "$2"; else printf '%s' "$1"; fi
+  if [ "$stdout_is_tty" = 1 ] && [ "$plain" = 0 ]; then printf '\e]8;;%s\e\\%s\e]8;;\e\\' "$1" "$2"; else printf '%s' "$1"; fi
 }
 
 # Names jobs left in `waiting` behind a failed one; needs BUILDKITE_API_TOKEN, prints nothing without it.
@@ -220,6 +245,23 @@ join() {
   echo "${out//;/; }"
 }
 
+# Reads text on stdin and breaks it at spaces to the given width (hard-breaks a longer word).
+wrap() { fold -s -w "$1" | sed 's/[[:space:]]*$//'; }
+
+# kv <label> <text>: a "Label   text" line, text wrapped under itself. Text carrying a terminal
+# hyperlink is left alone, since the escape bytes would count toward the width.
+kv() {
+  local label=$1 text=$2 line first=1
+  if [[ "$text" == *$'\e'* ]]; then
+    printf '%-19s %s\n' "$label" "$text"
+    return
+  fi
+  while IFS= read -r line; do
+    printf '%-19s %s\n' "$([ "$first" = 1 ] && printf '%s' "$label")" "$line"
+    first=0
+  done < <(printf '%s\n' "$text" | wrap $((width - 20)))
+}
+
 header="PR $pr -> $base"
 if [ -n "$deadline" ]; then
   left=$((deadline - $(date +%s)))
@@ -227,10 +269,11 @@ if [ -n "$deadline" ]; then
   header="$header    watch: $((left / 3600))h $(((left % 3600) / 60))m left"
 fi
 
-OK='✅'
-PENDING='⏳'
-FIX='❌'
-LOOK='👀'
+if [ "$plain" = 1 ]; then
+  OK='OK' PENDING='WAIT' FIX='FIX' LOOK='YOU'
+else
+  OK='✅' PENDING='⏳' FIX='❌' LOOK='👀'
+fi
 NONE='--'
 
 if [ "$conflict" = 1 ] || [ "$needs_update" = 1 ]; then up_mark=$FIX
@@ -260,58 +303,63 @@ details=("$auto" "$draft_text" "$uptodate" "$ci" "$decision" \
   "$bot_blocking Blocker/Major, $bot_unclassified unlabeled, $bot_minor Minor" \
   "$human_open open (counted through approval)")
 
+# Display width of the first three columns plus borders: "| " 13 " | " 6 " | " ... " |".
+maxdw=$((width - 29))
 dw=6
 for d in "${details[@]}"; do [ ${#d} -gt "$dw" ] && dw=${#d}; done
+[ "$dw" -gt "$maxdw" ] && dw=$maxdw
 repeat() { local out="" i; for ((i = 0; i < $2; i++)); do out+=$1; done; printf '%s' "$out"; }
-seg="$(repeat ─ 15)%s$(repeat ─ 8)%s$(repeat ─ $((dw + 2)))"
-# shellcheck disable=SC2059
-top="╭$(printf "$seg" ┬ ┬)╮"
-# shellcheck disable=SC2059
-mid="├$(printf "$seg" ┼ ┼)┤"
-# shellcheck disable=SC2059
-bottom="╰$(printf "$seg" ┴ ┴)╯"
+if [ "$plain" = 1 ]; then
+  vt='|' hz='-' tl='+' tm='+' tr='+' ml='+' mm='+' mr='+' bl='+' bm='+' br='+'
+else
+  vt='│' hz='─' tl='╭' tm='┬' tr='╮' ml='├' mm='┼' mr='┤' bl='╰' bm='┴' br='╯'
+fi
+rule() { echo "$1$(repeat "$hz" 15)$2$(repeat "$hz" 8)$2$(repeat "$hz" $((dw + 2)))$3"; }
+# A mark is one emoji (two cells) or ASCII; either way the cell is six wide.
+mark_cell() { if [ "$plain" = 1 ]; then printf '%-6s' "$1"; else printf '%s    ' "$1"; fi; }
+table_row() {
+  local label=$1 mark=$2 detail=$3 line first=1
+  while IFS= read -r line; do
+    printf '%s %-13s %s %s %s %-*s %s\n' "$vt" "$([ "$first" = 1 ] && printf '%s' "$label")" "$vt" \
+      "$([ "$first" = 1 ] && mark_cell "$mark" || mark_cell '  ')" "$vt" "$dw" "$line" "$vt"
+    first=0
+  done < <(printf '%s\n' "$detail" | wrap "$dw")
+}
 
 echo "$header"
-echo "$top"
-printf '│ %-13s │ %-6s │ %-*s │\n' "Check" "Status" "$dw" "Detail"
-echo "$mid"
+rule "$tl" "$tm" "$tr"
+printf '%s %-13s %s %-6s %s %-*s %s\n' "$vt" "Check" "$vt" "Status" "$vt" "$dw" "Detail" "$vt"
+rule "$ml" "$mm" "$mr"
 for i in "${!labels[@]}"; do
-  printf '│ %-13s │ %s     │ %-*s │\n' "${labels[$i]}" "${marks[$i]}" "$dw" "${details[$i]}"
+  table_row "${labels[$i]}" "${marks[$i]}" "${details[$i]}"
 done
-echo "$bottom"
+rule "$bl" "$bm" "$br"
 
 if [ ${#todo[@]} -gt 0 ]; then
-  printf '%-19s %s\n' "Left to do" "$(join "${todo[@]}")"
+  kv "Left to do" "$(join "${todo[@]}")"
   if [ ${#retry_urls[@]} -gt 0 ]; then
     links=""
     for i in "${!retry_urls[@]}"; do links+="$(hyperlink "${retry_urls[$i]}" "${retry_labels[$i]}")  "; done
-    printf '%-19s %s\n' "Needs manual retry" "${links%  }"
+    kv "Needs manual retry" "${links%  }"
     for i in "${!retry_urls[@]}"; do
-      [ -n "${retry_reasons[$i]}" ] && printf '%-19s %s\n' "" "${retry_labels[$i]} looks flaky: ${retry_reasons[$i]}"
+      [ -n "${retry_reasons[$i]}" ] && kv "" "${retry_labels[$i]} looks flaky: ${retry_reasons[$i]}"
     done
-    printf '%-19s %s\n' "" "Steward has read-only Buildkite access and can't retry. Press \"Retry failures\"."
+    kv "" "Steward has read-only Buildkite access and can't retry. Press \"Retry failures\"."
     for i in "${!retry_urls[@]}"; do
       if [ -n "${retry_stuck[$i]}" ]; then
-        printf '%-19s %s\n' "Stuck in waiting" "${retry_labels[$i]}: ${retry_stuck[$i]}"
+        kv "Stuck in waiting" "${retry_labels[$i]}: ${retry_stuck[$i]}"
       fi
     done
-    [ -z "${BUILDKITE_API_TOKEN:-}" ] && printf '%-19s %s\n' "" "Jobs downstream of the failure may be stuck in waiting; open the build to check (set BUILDKITE_API_TOKEN to have them named here)."
+    [ -z "${BUILDKITE_API_TOKEN:-}" ] && kv "" "Jobs downstream of the failure may be stuck in waiting; open the build to check (set BUILDKITE_API_TOKEN to have them named here)."
   fi
   for i in "${!real_urls[@]}"; do
-    printf '%-19s %s\n' "Failing build" "$(hyperlink "${real_urls[$i]}" "${real_labels[$i]}")  real failure, steward is fixing it${real_reasons[$i]:+: ${real_reasons[$i]}}"
+    kv "Failing build" "$(hyperlink "${real_urls[$i]}" "${real_labels[$i]}")  real failure, steward is fixing it${real_reasons[$i]:+: ${real_reasons[$i]}}"
   done
   for i in "${!unk_urls[@]}"; do
-    printf '%-19s %s\n' "Failing build" "$(hyperlink "${unk_urls[$i]}" "${unk_labels[$i]}")  not analysed yet"
+    kv "Failing build" "$(hyperlink "${unk_urls[$i]}" "${unk_labels[$i]}")  not analysed yet"
   done
-  [ ${#waiting[@]} -gt 0 ] && printf '%-19s %s\n' "Waiting on you" "$(join "${waiting[@]}")"
+  [ ${#waiting[@]} -gt 0 ] && kv "Waiting on you" "$(join "${waiting[@]}")"
 else
-  G1="▄▀▀▀" G2="█ ▀█" G3="▀▄▄▀"
-  O1="▄▀▀▄" O2="█  █" O3="▀▄▄▀"
-  D1="█▀▀▄" D2="█  █" D3="█▄▄▀"
-  T1="▀█▀" T2=" █ " T3=" █ "
-  art1="$G1 $O1 $O1 $D1   $T1 $O1   $G1 $O1"
-  art2="$G2 $O2 $O2 $D2   $T2 $O2   $G2 $O2"
-  art3="$G3 $O3 $O3 $D3   $T3 $O3   $G3 $O3"
   headline="GOOD TO GO: nothing left for the steward to do."
   if [ ${#waiting[@]} -gt 0 ]; then
     tail_text="Waiting on you: $(join "${waiting[@]}")"
@@ -319,27 +367,50 @@ else
     tail_text="Waiting on: merge"
   fi
 
-  # Each emoji counts as one character but two terminal cells.
-  inner=${#art1}
-  [ $((${#headline} + 3)) -gt "$inner" ] && inner=$((${#headline} + 3))
-  [ $((${#tail_text} + 3)) -gt "$inner" ] && inner=$((${#tail_text} + 3))
-  art_row() {
-    local lead=$(((inner - ${#1}) / 2))
-    printf '│ %*s%s%*s │\n' "$lead" '' "$1" $((inner - ${#1} - lead)) ''
-  }
-  emoji_row() { printf '│ %s %s%*s │\n' "$1" "$2" $((inner - ${#2} - 3)) ''; }
+  if [ "$plain" = 1 ]; then
+    tail_lines=()
+    while IFS= read -r line; do tail_lines+=("$line"); done < <(printf '%s\n' "$tail_text" | wrap $((width - 4)))
+    inner=${#headline}
+    for line in "${tail_lines[@]}"; do [ ${#line} -gt "$inner" ] && inner=${#line}; done
+    echo
+    echo "+$(repeat - $((inner + 2)))+"
+    printf '| %-*s |\n' "$inner" "$headline"
+    for line in "${tail_lines[@]}"; do printf '| %-*s |\n' "$inner" "$line"; done
+    echo "+$(repeat - $((inner + 2)))+"
+  else
+    G1="▄▀▀▀" G2="█ ▀█" G3="▀▄▄▀"
+    O1="▄▀▀▄" O2="█  █" O3="▀▄▄▀"
+    D1="█▀▀▄" D2="█  █" D3="█▄▄▀"
+    T1="▀█▀" T2=" █ " T3=" █ "
+    art1="$G1 $O1 $O1 $D1   $T1 $O1   $G1 $O1"
+    art2="$G2 $O2 $O2 $D2   $T2 $O2   $G2 $O2"
+    art3="$G3 $O3 $O3 $D3   $T3 $O3   $G3 $O3"
 
-  echo
-  echo "✨ $(repeat ━ $((inner - 2))) ✨"
-  echo "╭$(repeat ─ $((inner + 2)))╮"
-  art_row ""
-  art_row "$art1"
-  art_row "$art2"
-  art_row "$art3"
-  art_row ""
-  emoji_row 🚀 "$headline"
-  emoji_row 🎉 "$tail_text"
-  echo "╰$(repeat ─ $((inner + 2)))╯"
-  echo "✨ $(repeat ━ $((inner - 2))) ✨"
+    # Each emoji counts as one character but two terminal cells; text rows start after "│ 🎉 ".
+    tail_lines=()
+    while IFS= read -r line; do tail_lines+=("$line"); done < <(printf '%s\n' "$tail_text" | wrap $((width - 7)))
+    inner=${#art1}
+    [ $((${#headline} + 3)) -gt "$inner" ] && inner=$((${#headline} + 3))
+    for line in "${tail_lines[@]}"; do [ $((${#line} + 3)) -gt "$inner" ] && inner=$((${#line} + 3)); done
+    art_row() {
+      local lead=$(((inner - ${#1}) / 2))
+      printf '│ %*s%s%*s │\n' "$lead" '' "$1" $((inner - ${#1} - lead)) ''
+    }
+    emoji_row() { printf '│ %s %s%*s │\n' "$1" "$2" $((inner - ${#2} - 3)) ''; }
+
+    echo
+    echo "✨ $(repeat ━ $((inner - 2))) ✨"
+    echo "╭$(repeat ─ $((inner + 2)))╮"
+    art_row ""
+    art_row "$art1"
+    art_row "$art2"
+    art_row "$art3"
+    art_row ""
+    emoji_row 🚀 "$headline"
+    emoji_row 🎉 "${tail_lines[0]}"
+    for line in "${tail_lines[@]:1}"; do emoji_row '  ' "$line"; done
+    echo "╰$(repeat ─ $((inner + 2)))╯"
+    echo "✨ $(repeat ━ $((inner - 2))) ✨"
+  fi
 fi
 exit 0
