@@ -34,7 +34,9 @@ const CURL_STUB = `#!/bin/bash
 echo "$CURL_OUT"
 `;
 
-function runStatus({ checks = PASS, gates = "", merge = {}, threadNodes = [], rules, protection, policy, env = {}, curlOut, verdicts } = {}) {
+const WIDE_RICH = ["--rich", "--width", "200"];
+
+function runStatus({ checks = PASS, gates = "", merge = {}, threadNodes = [], rules, protection, policy, env = {}, curlOut, verdicts, args = WIDE_RICH } = {}) {
   const root = mkdtempSync(join(tmpdir(), "pr-steward-status-"));
   try {
     const skill = join(root, "skill");
@@ -51,7 +53,7 @@ function runStatus({ checks = PASS, gates = "", merge = {}, threadNodes = [], ru
     if (policy) writeFileSync(policyFile, JSON.stringify(policy));
     const verdictsFile = join(root, "ci-verdicts.tsv");
     if (verdicts) writeFileSync(verdictsFile, verdicts);
-    const r = spawnSync(join(skill, "scripts/status.sh"), ["o/r", "1"], {
+    const r = spawnSync(join(skill, "scripts/status.sh"), ["o/r", "1", ...args], {
       env: {
         ...process.env,
         PATH: `${bin}:${process.env.PATH}`,
@@ -116,6 +118,100 @@ describe("pr-steward status.sh", () => {
       assert.ok(widths.length > 5);
       assert.equal(new Set(widths).size, 1, `row widths differ: ${widths}`);
     }
+  });
+
+  describe("width", () => {
+    const BUILD_A = "https://buildkite.com/my-org/my-pipeline/builds/42";
+    const BUILD_B = "https://buildkite.com/my-org/other-pipeline/builds/7";
+    const DESC = "Build #42 failed (1 minute)";
+    const LONG_A = "buildkite/platform-orchestrator-unit-tests-with-a-very-long-suffix";
+    const LONG_B = "buildkite/another-extremely-long-check-name-for-integration-suites";
+    const now = Math.floor(Date.now() / 1000);
+    const failingWorstCase = () => ({
+      checks: JSON.stringify([
+        { name: LONG_A, bucket: "fail", link: BUILD_A, description: DESC },
+        { name: LONG_B, bucket: "fail", link: BUILD_B, description: DESC },
+        { name: "slow-job", bucket: "pending" },
+      ]),
+      verdicts:
+        `${BUILD_A}\tflaky\t${DESC}\t${now}\trunner lost connection to the agent while uploading the artifact bundle\n` +
+        `${BUILD_B}\treal\t${DESC}\t${now}\tthe render snapshot test fails because the new column is missing from the serializer output\n`,
+      merge: { decision: "REVIEW_REQUIRED", draft: true, state: "BEHIND" },
+      rules: STRICT,
+      threadNodes: [thread({ login: "review-bot[bot]", type: "Bot", body: "Major: x" }), thread({ body: "human" })],
+      env: { BUILDKITE_API_TOKEN: "t" },
+      curlOut: JSON.stringify({ jobs: [{ type: "script", state: "waiting", name: "render-all-the-things-in-the-preview-environment" }] }),
+    });
+    const goodToGoWorstCase = () => ({
+      checks: JSON.stringify([
+        { name: "a", bucket: "pass" },
+        { name: "merge-requirements", bucket: "fail" },
+      ]),
+      gates: "merge-*\n",
+      merge: { decision: "REVIEW_REQUIRED", draft: true, state: "BEHIND" },
+      rules: STRICT,
+    });
+    const cases = { "failing PR": failingWorstCase, "good to go PR": goodToGoWorstCase };
+
+    for (const [name, build] of Object.entries(cases)) {
+      for (const [label, args, limit] of [
+        ["no flags (how the steward calls it)", [], 80],
+        ["--plain", ["--plain"], 80],
+        ["--width 80", ["--width", "80"], 80],
+        ["--rich --width 80", ["--rich", "--width", "80"], 80],
+        ["--plain --width 64", ["--plain", "--width", "64"], 64],
+      ]) {
+        it(`keeps every line of the ${name} within ${limit} columns with ${label}`, () => {
+          const r = runStatus({ ...build(), args });
+          const over = r.stdout.split("\n").filter((l) => cells(l) > limit);
+          assert.deepEqual(over, [], `lines wider than ${limit}`);
+        });
+      }
+    }
+
+    it("honours PR_STEWARD_WIDTH when no --width is given", () => {
+      const r = runStatus({ ...failingWorstCase(), args: [], env: { ...failingWorstCase().env, PR_STEWARD_WIDTH: "70" } });
+      const widest = Math.max(...r.stdout.split("\n").map(cells));
+      assert.ok(widest <= 70 && widest > 60, `widest line is ${widest}`);
+    });
+
+    it("prints the box table with emoji marks by default when piped, with a bare URL", () => {
+      const r = runStatus({ ...failingWorstCase(), args: [] });
+      assert.match(r.stdout, /│ CI\s+│ ❌/);
+      assert.match(r.stdout, /│ Approval\s+│ 👀/);
+      assert.doesNotMatch(r.stdout, /\x1b/);
+      assert.ok(r.stdout.includes(BUILD_B));
+    });
+
+    it("prints ASCII borders and marks with --plain", () => {
+      const r = runStatus({ ...failingWorstCase(), args: ["--plain"] });
+      assert.match(r.stdout, /^[\x20-\x7e\n]*$/, "non-ASCII or control characters in plain output");
+      assert.match(r.stdout, /\| CI\s+\| FIX\s+\|/);
+      assert.match(r.stdout, /\| Approval\s+\| YOU\s+\|/);
+      assert.ok(r.stdout.includes(BUILD_B));
+    });
+
+    it("keeps the plain table's rows the same width and loses no text to wrapping", () => {
+      const r = runStatus({ ...failingWorstCase(), args: ["--plain", "--width", "80"] });
+      const rows = r.stdout.split("\n").filter((l) => /^[|+]/.test(l));
+      assert.ok(rows.length > 8);
+      assert.equal(new Set(rows.map((l) => l.length)).size, 1, `row widths differ: ${rows.map((l) => l.length)}`);
+      const flat = r.stdout.replace(/[|\s]/g, "");
+      assert.ok(flat.includes(`${LONG_A},${LONG_B}`), "failing check names were truncated or reordered");
+    });
+
+    it("draws the rich table and banner at the same width when wrapped", () => {
+      for (const build of [failingWorstCase, goodToGoWorstCase]) {
+        const r = runStatus({ ...build(), args: ["--rich", "--width", "80"] });
+        for (const block of r.stdout.split("\n\n")) {
+          const widths = block
+            .split("\n")
+            .filter((l) => /^[│╭├╰✨]/.test(l))
+            .map(cells);
+          if (widths.length > 3) assert.equal(new Set(widths).size, 1, `row widths differ: ${widths}`);
+        }
+      }
+    });
   });
 
   it("marks rows with ok, pending, fix and look marks", () => {
