@@ -1,5 +1,6 @@
-// src/pr-comment.js — post the configured "use a stack" comment on a PR that targets a
-// non-default branch without being in a native stack.
+// src/pr-comment.js — submit the configured "use a stack" comment as a review on a PR that
+// targets a non-default branch without being in a native stack. A review (unlike a plain
+// comment) clears the viewer's review request; --comment keeps it from blocking merge.
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
@@ -36,9 +37,9 @@ export async function postOffBaseComment({ url, data, comment, exec = execFileAs
     return { ok: false, status: 409, error: "This PR no longer targets a non-default base outside a stack" };
   }
   try {
-    await exec("gh", ["pr", "comment", url, "--body", comment], { timeout: 30000 });
+    await exec("gh", ["pr", "review", url, "--comment", "--body", comment], { timeout: 30000 });
     return { ok: true, status: 200 };
   } catch (e) {
-    return { ok: false, status: 502, error: (e.stderr || e.message || "gh pr comment failed").toString().trim() };
+    return { ok: false, status: 502, error: (e.stderr || e.message || "gh pr review failed").toString().trim() };
   }
 }

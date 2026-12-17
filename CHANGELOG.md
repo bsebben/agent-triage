@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.88.2] - 2026-12-17
+
+### Changed
+
+- "Suggest a stack" now submits a comment review instead of a plain comment, so the PR drops off your review list until the author re-requests your review.
+
 ## [1.88.1] - 2026-12-17
 
 ### Fixed

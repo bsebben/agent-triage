@@ -47,7 +47,9 @@ const prActions = [
     // Posts directly through the server instead of starting a Claude session; the drawer
     // confirms first, showing the configured text.
     post: { endpoint: "pulls/off-base-comment", confirmText: (ctx) => ctx.offBaseComment },
-    description: "Comments on this PR suggesting a GitHub stack, since it targets a branch other than the default.",
+    description:
+      "Submits a comment review on this PR suggesting a GitHub stack, since it targets a branch other than the default. " +
+      "Submitting a review takes the PR off your review list until it's re-requested.",
   },
   {
     id: "taskPr",
