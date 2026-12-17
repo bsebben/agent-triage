@@ -9,8 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- The PR steward's status block now fits 80 columns: `status.sh` prints plain ASCII with wrapped cells when piped, and takes `--width`, `--plain` and `--rich`.
-- The PR steward skill now tells the agent to print the status block and restate every watcher event in its own reply, since tool output and Monitor notifications are not shown in the window.
+- The PR steward's status table is capped at 80 columns when piped, with long cells wrapped. `status.sh` takes `--width`, `--plain` (ASCII borders and marks) and `--rich`.
+- The PR steward skill now tells the agent to paste the status table itself, never its own text summary of it, and to restate every watcher event in its own reply, since tool output and Monitor notifications are not shown in the window.
 
 ## [1.88.0] - 2026-12-16
 

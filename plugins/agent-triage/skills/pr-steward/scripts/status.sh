@@ -2,16 +2,16 @@
 # usage: status.sh [--plain|--rich] [--width N] <owner/repo> <pr> [deadline-epoch]
 # Read-only status block for a PR; prints a GOOD TO GO banner when nothing is left for the steward.
 #
-# Layout: when stdout is not a TTY (how the steward runs it) the output is plain ASCII, 80 columns,
-# with a bare URL for links, so it survives being pasted into a fenced block. On a TTY it uses box
-# drawing, emoji marks and terminal hyperlinks, sized to the terminal.
+# Layout: a box-drawing table with emoji marks. Not on a TTY (how the steward runs it) it is 80
+# columns wide with a bare URL for links, so it can be pasted into a fenced block; on a TTY it is
+# sized to the terminal and links are terminal hyperlinks. --plain swaps in ASCII borders and marks.
 #   --plain / --rich   force a layout (env PR_STEWARD_PLAIN=1|0)
 #   --width N          output width, minimum 60 (env PR_STEWARD_WIDTH)
 set -u
 
 stdout_is_tty=0
 [ -t 1 ] && stdout_is_tty=1
-plain=$((1 - stdout_is_tty))
+plain=0
 case "${PR_STEWARD_PLAIN:-}" in 1) plain=1 ;; 0) plain=0 ;; esac
 width=${PR_STEWARD_WIDTH:-}
 positional=()

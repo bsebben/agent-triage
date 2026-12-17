@@ -175,8 +175,16 @@ describe("pr-steward status.sh", () => {
       assert.ok(widest <= 70 && widest > 60, `widest line is ${widest}`);
     });
 
-    it("is plain by default when piped: ASCII only, no escapes, a bare URL", () => {
+    it("prints the box table with emoji marks by default when piped, with a bare URL", () => {
       const r = runStatus({ ...failingWorstCase(), args: [] });
+      assert.match(r.stdout, /│ CI\s+│ ❌/);
+      assert.match(r.stdout, /│ Approval\s+│ 👀/);
+      assert.doesNotMatch(r.stdout, /\x1b/);
+      assert.ok(r.stdout.includes(BUILD_B));
+    });
+
+    it("prints ASCII borders and marks with --plain", () => {
+      const r = runStatus({ ...failingWorstCase(), args: ["--plain"] });
       assert.match(r.stdout, /^[\x20-\x7e\n]*$/, "non-ASCII or control characters in plain output");
       assert.match(r.stdout, /\| CI\s+\| FIX\s+\|/);
       assert.match(r.stdout, /\| Approval\s+\| YOU\s+\|/);
