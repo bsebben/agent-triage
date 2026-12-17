@@ -49,7 +49,7 @@ describe("postOffBaseComment", () => {
     const calls = [];
     const result = await postOffBaseComment({ url, data, comment: "use a stack", exec: async (...a) => { calls.push(a); } });
     assert.equal(result.ok, true);
-    assert.deepEqual(calls[0].slice(0, 2), ["gh", ["pr", "comment", url, "--body", "use a stack"]]);
+    assert.deepEqual(calls[0].slice(0, 2), ["gh", ["pr", "review", url, "--comment", "--body", "use a stack"]]);
   });
 
   it("refuses when no comment is configured", async () => {
