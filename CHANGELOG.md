@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- Pin a repo from its group header in the Workspaces list instead of from a workspace card. The folder icon on cards is gone; hover a group header and use its pin button. Groups that are not git repos have no pin button.
+- Pin a repo from its group header in the Workspaces list instead of from a workspace card. The folder icon on cards is gone; hover a group header or a Recent menu row and use its pin button, which also works for a repo with no open workspaces. Groups that are not git repos have no pin button.
 
 ## [1.91.0] - 2026-12-18
 
