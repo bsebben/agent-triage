@@ -292,7 +292,7 @@ export class Monitor {
       for (const item of this.#queue.pinnedItems()) {
         if (item.workspaceId) pinnedByWs.set(item.workspaceId, item);
       }
-      for (const item of this.#queue.items()) {
+      for (const item of [...this.#queue.items(), ...this.#queue.groupMemberItems()]) {
         const prevPinned = pinnedByWs.get(item.workspaceId);
         if (prevPinned && prevPinned.id !== item.id) {
           // Unlike dismissed items, pinned ones stay pinned even on escalation.
@@ -310,7 +310,7 @@ export class Monitor {
       }
 
       // Remove active (non-dismissed) items that cmux no longer reports.
-      for (const item of this.#queue.items()) {
+      for (const item of [...this.#queue.items(), ...this.#queue.groupMemberItems()]) {
         if (!currentIds.has(item.id)) {
           this.#queue.remove(item.id);
         }
@@ -368,6 +368,7 @@ export class Monitor {
     const withoutHost = (ids) => ids.filter((id) => id !== dashboardWsId);
     const desiredIds = [
       ...withoutHost(this.#queue.pinnedItems().map((i) => i.workspaceId)),
+      ...withoutHost(this.#queue.pinnedRepoGroups().flatMap((g) => g.items.map((i) => i.workspaceId))),
       ...withoutHost(this.#queue.grouped().groups.flatMap((g) => g.items.map((i) => i.workspaceId))),
       ...withoutHost(this.#queue.dismissedItems().map((i) => i.workspaceId)),
       dashboardWsId,

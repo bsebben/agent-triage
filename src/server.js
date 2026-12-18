@@ -95,14 +95,7 @@ if (cmuxVersion.compatible) {
 const monitor = new Monitor(queue, { onUpdate: broadcast });
 
 function getSessionCount() {
-  const ids = new Set();
-  // The dashboard's own host workspace always has a card now (see monitor.js)
-  // but isn't a session a user is managing — counting it would enforce
-  // config.maxSessions one slot early, permanently.
-  for (const item of queue.items()) {
-    if (!item.isHost) ids.add(item.workspaceId);
-  }
-  return ids.size;
+  return queue.sessionCount();
 }
 
 function getFullData() {
@@ -118,6 +111,7 @@ function getFullData() {
     dismissed: queue.dismissedItems(),
     pinned: queue.pinnedItems(),
     host: queue.hostItem(),
+    pinnedRepos: queue.pinnedRepoGroups(),
     stats: queue.stats(),
     maxSessions: config.maxSessions,
     sessionCount: getSessionCount(),
@@ -707,6 +701,17 @@ const server = createServer(async (req, res) => {
     if (req.url === "/api/unpin" && req.method === "POST") {
       const { id } = await readBody(req);
       queue.unpin(id);
+      broadcast();
+      return jsonResponse(res, { ok: true });
+    }
+
+    if ((req.url === "/api/pin-repo" || req.url === "/api/unpin-repo") && req.method === "POST") {
+      const { repoRoot } = await readBody(req);
+      if (typeof repoRoot !== "string" || !repoRoot) {
+        return jsonResponse(res, { error: "repoRoot must be a non-empty string" }, 400);
+      }
+      if (req.url === "/api/pin-repo") queue.pinRepo(repoRoot);
+      else queue.unpinRepo(repoRoot);
       broadcast();
       return jsonResponse(res, { ok: true });
     }

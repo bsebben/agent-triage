@@ -1,5 +1,6 @@
 // src/queue.js
 import { writeFile, readFile } from "node:fs/promises";
+import { basename } from "node:path";
 
 const PRIORITY = { permission: 0, idle: 1, running: 2, terminal: 3 };
 const NON_PENDING = new Set(["running", "terminal"]);
@@ -16,6 +17,10 @@ function compareByWorkspaceId(a, b) {
   return (a.workspaceId || "").localeCompare(b.workspaceId || "");
 }
 
+function compareByTitle(a, b) {
+  return (a.workspaceTitle || "").localeCompare(b.workspaceTitle || "", undefined, { sensitivity: "base" }) || compareByWorkspaceId(a, b);
+}
+
 // Tiebreak piece for sorting host-flagged items after everything else in items().
 function hostRank(isHost) {
   return isHost ? 1 : 0;
@@ -30,7 +35,14 @@ function dirLabel(dir) {
 export class Queue {
   #items = new Map();
   #recentDirs = new Map();
+  #pinnedRepos = new Set();
   static MAX_RECENT_DIRS = 20;
+
+  // Membership is derived from the item's repoRoot on every read, so a
+  // workspace opened later in a pinned repo joins its group without a call.
+  #isGroupMember(item) {
+    return !item.dismissed && !item.isHost && !!item.repoRoot && this.#pinnedRepos.has(item.repoRoot);
+  }
 
   upsert(item) {
     const existing = this.#items.get(item.id);
@@ -56,7 +68,7 @@ export class Queue {
   // Dismissed drawer moves it out, and dismissing a pinned item unpins it.
   pin(id) {
     const item = this.#items.get(id);
-    if (item && !item.isHost) {
+    if (item && !item.isHost && !this.#isGroupMember(item)) {
       this.#items.set(id, { ...item, pinned: true, dismissed: false, dismissedAt: null });
     }
   }
@@ -66,6 +78,22 @@ export class Queue {
     if (item) {
       this.#items.set(id, { ...item, pinned: false });
     }
+  }
+
+  // The group absorbs individual pins in the repo, and unpinning the repo
+  // does not bring them back.
+  pinRepo(repoRoot) {
+    if (typeof repoRoot !== "string" || !repoRoot) return;
+    this.#pinnedRepos.add(repoRoot);
+    for (const [id, item] of this.#items) {
+      if (item.repoRoot === repoRoot && item.pinned) {
+        this.#items.set(id, { ...item, pinned: false });
+      }
+    }
+  }
+
+  unpinRepo(repoRoot) {
+    this.#pinnedRepos.delete(repoRoot);
   }
 
   remove(id) {
@@ -85,7 +113,7 @@ export class Queue {
 
   items() {
     return [...this.#items.values()]
-      .filter((i) => !i.dismissed && !i.pinned)
+      .filter((i) => !i.dismissed && !i.pinned && !this.#isGroupMember(i))
       .sort(
         (a, b) =>
           (PRIORITY[a.category] ?? 99) - (PRIORITY[b.category] ?? 99) ||
@@ -102,8 +130,37 @@ export class Queue {
 
   pinnedItems() {
     return [...this.#items.values()]
-      .filter((i) => i.pinned)
-      .sort((a, b) => (a.workspaceTitle || "").localeCompare(b.workspaceTitle || "", undefined, { sensitivity: "base" }) || compareByWorkspaceId(a, b));
+      .filter((i) => i.pinned && !this.#isGroupMember(i))
+      .sort(compareByTitle);
+  }
+
+  groupMemberItems() {
+    return [...this.#items.values()].filter((i) => this.#isGroupMember(i));
+  }
+
+  // Spans items(), pinnedItems() and pinned repo groups, so pinning never
+  // frees a slot under config.maxSessions. The host isn't a user session.
+  sessionCount() {
+    const ids = new Set();
+    for (const item of this.#items.values()) {
+      if (!item.dismissed && !item.isHost) ids.add(item.workspaceId);
+    }
+    return ids.size;
+  }
+
+  pinnedRepoGroups() {
+    const groups = new Map();
+    for (const item of this.groupMemberItems()) {
+      if (!groups.has(item.repoRoot)) {
+        groups.set(item.repoRoot, { repoRoot: item.repoRoot, title: basename(item.repoRoot), attention: 0, items: [] });
+      }
+      const group = groups.get(item.repoRoot);
+      group.items.push(item);
+      if (!NON_PENDING.has(item.category)) group.attention++;
+    }
+    return [...groups.values()]
+      .map((g) => ({ ...g, items: g.items.sort(compareByTitle) }))
+      .sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base" }) || a.repoRoot.localeCompare(b.repoRoot));
   }
 
   get recentDirCount() {
@@ -177,7 +234,7 @@ export class Queue {
       pending: active.filter((i) => !NON_PENDING.has(i.category)).length,
       idle: active.filter((i) => i.category === "idle").length,
       dismissed: dismissed.length,
-      pinned: this.pinnedItems().length,
+      pinned: this.pinnedItems().length + this.groupMemberItems().length,
     };
   }
 
@@ -185,6 +242,7 @@ export class Queue {
     const data = {
       items: Object.fromEntries(this.#items),
       recentDirs: Object.fromEntries(this.#recentDirs),
+      pinnedRepos: [...this.#pinnedRepos],
     };
     await writeFile(filePath, JSON.stringify(data, null, 2));
   }
@@ -200,6 +258,11 @@ export class Queue {
         if (data.recentDirs) {
           for (const [label, entry] of Object.entries(data.recentDirs)) {
             this.#recentDirs.set(label, entry);
+          }
+        }
+        if (Array.isArray(data.pinnedRepos)) {
+          for (const repoRoot of data.pinnedRepos) {
+            if (typeof repoRoot === "string" && repoRoot) this.#pinnedRepos.add(repoRoot);
           }
         }
       } else {

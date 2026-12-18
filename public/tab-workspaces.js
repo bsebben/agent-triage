@@ -9,6 +9,9 @@ const autoExpandedGroups = new Set();
 // auto-expanding while they still hold the active tab, so the click sticks.
 const userCollapsedActiveGroups = new Set();
 const refreshingWorkspaces = new Set();
+// Repo roots whose pinned group pill the user expanded. In memory only, so a
+// reload starts with every group collapsed.
+const expandedPinnedRepos = new Set();
 let refreshAllInFlight = false;
 
 function saveCollapseState() {
@@ -60,6 +63,7 @@ function expandActiveGroup() {
 function renderWorkspaces() {
   const { groups, dismissed, recentGroups } = state;
   const pinned = state.pinned || [];
+  const pinnedRepos = state.pinnedRepos || [];
   const atLimit = isAtWorkspaceLimit();
 
   saveCollapseState();
@@ -77,12 +81,12 @@ function renderWorkspaces() {
     ${renderRecentMenu(recentGroups, disabledAttr)}
   </div>`;
 
-  if (groups.length === 0 && pinned.length === 0 && !state.host && (!dismissed || dismissed.length === 0)) {
+  if (groups.length === 0 && pinned.length === 0 && pinnedRepos.length === 0 && !state.host && (!dismissed || dismissed.length === 0)) {
     queue.innerHTML = html + `<div class="empty-state">No agent activity detected</div>`;
     return;
   }
 
-  html += renderPinnedStrip(pinned);
+  html += renderPinnedStrip(pinned, pinnedRepos);
 
   html += groups
     .map(
@@ -168,8 +172,16 @@ function renderHostControl(host) {
   return `<button class="host-control${selected}" type="button" data-workspace-id="${escapeHtml(host.workspaceId)}" title="agent triage host workspace" onclick="event.stopPropagation();focusAgent(this.dataset.workspaceId)">Agent Triage Host</button>`;
 }
 
-function renderPinnedStrip(pinned) {
-  if (pinned.length === 0) return "";
+function renderPinnedStrip(pinned, pinnedRepos = []) {
+  if (pinned.length === 0 && pinnedRepos.length === 0) return "";
+  const groupPills = pinnedRepos
+    .map((g) => {
+      const expanded = expandedPinnedRepos.has(g.repoRoot) ? " expanded" : "";
+      const active = g.items.some((i) => i.workspaceSelected) ? " active" : "";
+      const badge = g.attention > 0 ? `<span class="pin-attention">${g.attention}</span>` : "";
+      return `<button class="pin-pill pin-group-pill${expanded}${active}" type="button" data-repo-root="${escapeHtml(g.repoRoot)}" title="${escapeHtml(g.repoRoot)}" onclick="togglePinnedRepo(this.dataset.repoRoot)">${escapeHtml(g.title)} · ${g.items.length}${badge}</button>`;
+    })
+    .join("");
   const pills = pinned
     .map((i) => {
       const title = i.workspaceTitle || "Unknown";
@@ -177,11 +189,40 @@ function renderPinnedStrip(pinned) {
       return `<button class="pin-pill${active}" type="button" data-workspace-id="${escapeHtml(i.workspaceId)}" title="${escapeHtml(title)}" onclick="focusAgent(this.dataset.workspaceId)">${escapeHtml(title)}</button>`;
     })
     .join("");
+  const expandedGroups = pinnedRepos
+    .filter((g) => expandedPinnedRepos.has(g.repoRoot))
+    .map(
+      (g) => `<div class="pin-group">
+      <div class="pin-group-header"><span class="pin-group-title" title="${escapeHtml(g.repoRoot)}">${escapeHtml(g.title)}</span>
+        <button class="pin-group-unpin" type="button" data-repo-root="${escapeHtml(g.repoRoot)}" onclick="unpinRepo(this.dataset.repoRoot)">Unpin repo</button>
+      </div>
+      ${g.items.map((i) => renderCard(i, { isGroupMember: true })).join("")}
+    </div>`
+    )
+    .join("");
   const open = pinned.find((i) => i.workspaceSelected);
   return `<div class="pinned-strip">
-    <div class="pin-pills"><span class="pin-label">Pinned</span>${pills}</div>
+    <div class="pin-pills"><span class="pin-label">Pinned</span>${groupPills}${pills}</div>
+    ${expandedGroups}
     ${open ? renderCard(open, { isPinned: true }) : ""}
   </div>`;
+}
+
+function togglePinnedRepo(repoRoot) {
+  if (expandedPinnedRepos.has(repoRoot)) expandedPinnedRepos.delete(repoRoot);
+  else expandedPinnedRepos.add(repoRoot);
+  render();
+}
+
+// Optimistic close for a group member, ahead of the next poll.
+function dropPinnedRepoMember(pinnedRepos, workspaceId) {
+  return pinnedRepos
+    .map((g) => {
+      const items = g.items.filter((i) => i.workspaceId !== workspaceId);
+      const attention = items.filter((i) => i.category !== "running" && i.category !== "terminal").length;
+      return { ...g, items, attention };
+    })
+    .filter((g) => g.items.length > 0);
 }
 
 function categoryIcon(cat) {
@@ -198,7 +239,7 @@ function isGenericBody(body) {
   return GENERIC_BODIES.includes(body.toLowerCase().trim());
 }
 
-function renderCard(item, { isDismissed = false, isPinned = false } = {}) {
+function renderCard(item, { isDismissed = false, isPinned = false, isGroupMember = false } = {}) {
   const selectedClass = item.workspaceSelected ? " selected" : "";
 
   const cardTitle = item.workspaceTitle || "Unknown";
@@ -215,16 +256,22 @@ function renderCard(item, { isDismissed = false, isPinned = false } = {}) {
   const PIN_SHAPE = `<path d="M9.8 1.5a.7.7 0 0 1 .5.2l4 4a.7.7 0 0 1-.2 1.1l-1.4.6-2.2 2.2.2 2.3a.7.7 0 0 1-.2.6l-.7.7a.7.7 0 0 1-1 0L6.2 10.6l-3.5 3.5-.8-.8 3.5-3.5-2.8-2.8a.7.7 0 0 1 0-1l.7-.7a.7.7 0 0 1 .6-.2l2.3.2 2.2-2.2.6-1.4a.7.7 0 0 1 .6-.4z" fill="currentColor"/>`;
   const EYE_SHAPE = `<path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/><circle cx="8" cy="8" r="2"/>`;
   const SLASH = `<path d="M2 2l12 12"/>`;
+  const FOLDER_SHAPE = `<path d="M1.5 4a1 1 0 0 1 1-1h3.6l1.5 1.5h5.9a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1z"/>`;
   const iconLink = (label, fn, shapes) =>
     `<a class="card-icon-btn" data-tip="${label}" onclick="event.stopPropagation();${fn}('${item.id}')"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg" aria-label="${label}">${shapes}</svg></a>`;
   const pinBtn = iconLink("Pin", "pin", PIN_SHAPE);
+  const pinRepoBtn = item.repoRoot && !item.isHost && !isDismissed && !isGroupMember
+    ? `<a class="card-icon-btn" data-tip="Pin repo" data-repo-root="${escapeHtml(item.repoRoot)}" onclick="event.stopPropagation();pinRepo(this.dataset.repoRoot)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg" aria-label="Pin repo">${FOLDER_SHAPE}</svg></a>`
+    : "";
   const dismissBtn = item.isHost
     ? ""
     : isPinned
-      ? iconLink("Unpin", "unpin", PIN_SHAPE + SLASH)
+      ? pinRepoBtn + iconLink("Unpin", "unpin", PIN_SHAPE + SLASH)
       : isDismissed
         ? iconLink("Restore", "restore", EYE_SHAPE)
-        : pinBtn + iconLink("Dismiss", "dismiss", EYE_SHAPE + SLASH);
+        : isGroupMember
+          ? iconLink("Dismiss", "dismiss", EYE_SHAPE + SLASH)
+          : pinBtn + pinRepoBtn + iconLink("Dismiss", "dismiss", EYE_SHAPE + SLASH);
 
   const closeBtn = item.isHost
     ? ""
@@ -351,6 +398,14 @@ async function pin(id) {
 
 async function unpin(id) {
   await apiPost("unpin", { id });
+}
+
+async function pinRepo(repoRoot) {
+  await apiPost("pin-repo", { repoRoot });
+}
+
+async function unpinRepo(repoRoot) {
+  await apiPost("unpin-repo", { repoRoot });
 }
 
 async function refreshOneSession(workspaceId, dangerous) {
