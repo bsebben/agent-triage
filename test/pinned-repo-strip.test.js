@@ -16,7 +16,7 @@ createContext(sandbox);
 for (const file of ["../public/workspace-links.js", "../public/tab-workspaces.js"]) {
   runInContext(readFileSync(new URL(file, import.meta.url), "utf-8"), sandbox);
 }
-const { renderPinnedStrip, renderCard, renderGroupActions, togglePinnedRepo, dropPinnedRepoMember } = sandbox;
+const { renderPinnedStrip, renderCard, renderGroupActions, togglePinnedRepo, dropPinnedRepoMember, collapsePinnedReposOnFocusChange } = sandbox;
 
 const REPO = "/home/user/my-project";
 
@@ -174,6 +174,74 @@ describe("renderPinnedStrip with an empty pinned repo", () => {
     togglePinnedRepo('/home/user/"><img>');
     const html = renderPinnedStrip([], [group({ repoRoot: '/home/user/"><img>', items: [] })]);
     assert.doesNotMatch(html, /"><img>/);
+  });
+});
+
+describe("collapsing pinned repos when focus moves", () => {
+  const isExpanded = () => runInContext(`expandedPinnedRepos.has(${JSON.stringify(REPO)})`, sandbox);
+
+  function focus(selectedId) {
+    const sel = (id) => ({ workspaceSelected: id === selectedId });
+    sandbox.state = {
+      groups: [{ title: "elsewhere", items: [member("x", { repoRoot: null, ...sel("W-x") })] }],
+      pinned: [member("p", { repoRoot: null, ...sel("W-p") })],
+      pinnedRepos: [group({ items: [member("a", sel("W-a")), member("b", sel("W-b"))] })],
+      host: { workspaceId: "W-host", ...sel("W-host") },
+    };
+    collapsePinnedReposOnFocusChange();
+  }
+
+  beforeEach(() => {
+    runInContext("expandedPinnedRepos.clear(); lastSelectedWorkspaceId = null;", sandbox);
+  });
+
+  it("stays open when expanded while focus is elsewhere and focus has not moved", () => {
+    focus("W-x");
+    togglePinnedRepo(REPO);
+    focus("W-x");
+    assert.equal(isExpanded(), true);
+  });
+
+  it("collapses once focus moves to a workspace outside the group", () => {
+    focus("W-a");
+    togglePinnedRepo(REPO);
+    focus("W-x");
+    assert.equal(isExpanded(), false);
+  });
+
+  it("collapses when focus moves to a pinned workspace or the host", () => {
+    focus("W-a");
+    togglePinnedRepo(REPO);
+    focus("W-p");
+    assert.equal(isExpanded(), false);
+
+    togglePinnedRepo(REPO);
+    focus("W-host");
+    assert.equal(isExpanded(), false);
+  });
+
+  it("stays open when focus moves to another member of the group", () => {
+    focus("W-x");
+    togglePinnedRepo(REPO);
+    focus("W-a");
+    assert.equal(isExpanded(), true);
+    focus("W-b");
+    assert.equal(isExpanded(), true);
+  });
+
+  it("ignores a poll with nothing selected", () => {
+    focus("W-a");
+    togglePinnedRepo(REPO);
+    focus(null);
+    assert.equal(isExpanded(), true);
+    focus("W-a");
+    assert.equal(isExpanded(), true);
+  });
+
+  it("shows a pinned workspace's card only while it is selected", () => {
+    const pinnedCard = (selected) => renderPinnedStrip([member("p", { repoRoot: null, workspaceSelected: selected })], []);
+    assert.match(pinnedCard(true), /class="card[^"]*"/);
+    assert.doesNotMatch(pinnedCard(false), /class="card[^"]*"/);
   });
 });
 
