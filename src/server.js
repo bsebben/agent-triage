@@ -117,6 +117,7 @@ function getFullData() {
     ...queue.grouped(config.showRecentGroups ? config.maxRecentGroups : 0),
     dismissed: queue.dismissedItems(),
     pinned: queue.pinnedItems(),
+    host: queue.hostItem(),
     stats: queue.stats(),
     maxSessions: config.maxSessions,
     sessionCount: getSessionCount(),

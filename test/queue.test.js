@@ -219,11 +219,10 @@ describe("Queue", () => {
     assert.deepEqual(after.map((g) => g.title), ["~/workspace/agent-triage", "~/workspace/middle", "~/workspace/my-project"]);
   });
 
-  it("puts the host in its own dedicated group, separate from its actual directory's group", () => {
+  it("keeps the host out of the groups, separate from a real group in its own directory", () => {
     // A real agent workspace can share the host's own repo (e.g. someone
     // working on agent-triage itself, in the same checkout the dashboard
-    // runs from) — that must stay a normal, independently-sorted group, not
-    // get merged with (or bury) the host.
+    // runs from) — that stays a normal group, with no host item in it.
     queue.upsert({
       id: "A1",
       category: "running",
@@ -237,23 +236,22 @@ describe("Queue", () => {
     queue.upsert({ id: "M1", category: "permission", workspaceId: "W3", workspaceDir: `${HOME}/workspace/middle`, body: "boom" });
     const { groups } = queue.grouped();
 
-    assert.deepEqual(groups.map((g) => g.title), ["~/workspace/agent-triage", "~/workspace/middle", "Agent Triage Dashboard Host"]);
+    assert.deepEqual(groups.map((g) => g.title), ["~/workspace/agent-triage", "~/workspace/middle"]);
     const dirGroup = groups.find((g) => g.title === "~/workspace/agent-triage");
-    assert.equal(dirGroup.items.length, 1);
-    assert.equal(dirGroup.items[0].workspaceId, "W2");
-    const hostGroup = groups.find((g) => g.title === "Agent Triage Dashboard Host");
-    assert.equal(hostGroup.items.length, 1);
-    assert.equal(hostGroup.items[0].workspaceId, "W1");
+    assert.deepEqual(dirGroup.items.map((i) => i.workspaceId), ["W2"]);
   });
 
-  it("sorts the host's dedicated group after every other group regardless of its title", () => {
-    // "Agent Triage Dashboard Host" would sort alphabetically before
-    // "zzz-project" — the host flag must override that, not just happen to
-    // win on title text.
+  it("returns the host from hostItem(), or null when there is none", () => {
+    assert.equal(queue.hostItem(), null);
+    queue.upsert({ id: "R1", category: "running", workspaceId: "W1", body: "" });
+    assert.equal(queue.hostItem(), null);
     queue.upsert({ id: "H1", category: "terminal", workspaceId: "HOST", workspaceTitle: "Agent Triage Dashboard Host", isHost: true, body: "" });
-    queue.upsert({ id: "Z1", category: "running", workspaceId: "W1", workspaceDir: `${HOME}/workspace/zzz-project`, body: "" });
-    const { groups } = queue.grouped();
-    assert.deepEqual(groups.map((g) => g.title), ["~/workspace/zzz-project", "Agent Triage Dashboard Host"]);
+    assert.equal(queue.hostItem().workspaceId, "HOST");
+  });
+
+  it("produces no group when the host is the only item", () => {
+    queue.upsert({ id: "H1", category: "terminal", workspaceId: "HOST", isHost: true, body: "" });
+    assert.deepEqual(queue.grouped().groups, []);
   });
 
   it("does not resurface the host's own directory as a recently-active group once other activity there closes", () => {
@@ -277,12 +275,6 @@ describe("Queue", () => {
       false,
       "the host itself still occupies that directory, so it's not actually 'recently closed'"
     );
-  });
-
-  it("falls back to a generic label for the host's group if it has no title yet", () => {
-    queue.upsert({ id: "H1", category: "terminal", workspaceId: "HOST", isHost: true, body: "" });
-    const { groups } = queue.grouped();
-    assert.equal(groups[0].title, "Dashboard Host");
   });
 
   it("tracks directories seen via grouped()", () => {

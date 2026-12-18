@@ -13,7 +13,7 @@ const RECONNECT_DELAY_MS = 2000;
 // even if the browser hasn't noticed.
 const STALE_AFTER_MS = 60000;
 const LIVENESS_CHECK_MS = 10000;
-let state = { groups: [], recentGroups: [], dismissed: [], pinned: [], stats: { total: 0, pending: 0, idle: 0, dismissed: 0, pinned: 0 } };
+let state = { groups: [], recentGroups: [], dismissed: [], pinned: [], host: null, stats: { total: 0, pending: 0, idle: 0, dismissed: 0, pinned: 0 } };
 let renaming = false;
 let pendingReload = false;
 let serverBootId = null;
@@ -149,6 +149,7 @@ function applyCloses() {
     if (state.pinned) {
       state.pinned = state.pinned.filter((item) => item.workspaceId !== wsId);
     }
+    if (state.host?.workspaceId === wsId) state.host = null;
   }
 }
 
@@ -367,7 +368,7 @@ function toggleGroup(header) {
 let selectedIndex = -1;
 
 function getVisibleCards() {
-  return [...document.querySelectorAll(".pinned-strip .card, .group:not(.dismissed-group) .card")];
+  return [...document.querySelectorAll(".pinned-strip .card, .group:not(.dismissed-group) .card, .host-control")];
 }
 
 function clearKeyboardFocus() {
