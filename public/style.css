@@ -832,6 +832,74 @@ body.shift-held .row-workspace-link.closable .pill-label-dangerous { display: in
   border-color: var(--clr-running);
 }
 
+.pin-group-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 200px;
+  border-style: dashed;
+}
+
+.pin-group-pill.expanded {
+  color: var(--text);
+  border-style: solid;
+  border-color: var(--text-dim);
+}
+
+.pin-attention {
+  min-width: 16px;
+  padding: 0 4px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  color: var(--bg);
+  background: var(--clr-permission);
+  border-radius: 999px;
+}
+
+.pin-group {
+  margin-bottom: 8px;
+}
+
+.pin-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+.pin-group-unpin {
+  padding: 2px 8px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-dim);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.pin-group-unpin:hover { color: var(--text); border-color: var(--text-dim); }
+
+.pin-group-header .group-actions {
+  opacity: 1;
+  margin-right: 8px;
+}
+
+.pin-group-pill.empty { opacity: 0.6; }
+.pin-group-pill.empty.expanded { opacity: 1; }
+
+.pin-group-empty {
+  padding: 4px 0 8px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
 .dismissed-group .group-header {
   color: var(--text-dim);
   font-size: 12px;
