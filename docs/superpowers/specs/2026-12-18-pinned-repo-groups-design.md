@@ -27,7 +27,7 @@ Several agents often run in one repo at once, and each pinned workspace takes it
 - Pinning a repo clears the individual `pinned` flag on every workspace in that repo, so the group absorbs them. Unpinning the repo does not restore those pins: the workspaces become unpinned.
 - When state is built, a workspace whose repo root is in the set belongs to that repo's group. If one is individually pinned afterwards, the group still wins and it stays in the group, so no separate pill appears.
 - The pinned strip shows the group pill as `<repo> · <n>`. Clicking it expands the member workspaces, and clicking a member focuses it in cmux.
-- Group members stay out of the pending counts and the session limit, as pinned workspaces do today. The group pill shows a badge when any member is waiting on the user.
+- Group members stay out of the pending counts, as pinned workspaces do today, but they count toward the session limit, so pinning a repo never frees session slots. The group pill shows a badge when any member is waiting on the user.
 - A pinned repo with no open workspaces shows nothing. The pin stays in the set and the group returns when a workspace opens in that repo.
 - Group members go to the front of the cmux tab order with the other pinned workspaces.
 - The dashboard host workspace cannot be pinned, and cannot join a group.
