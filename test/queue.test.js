@@ -3,7 +3,7 @@ import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
-import { unlink } from "node:fs/promises";
+import { unlink, writeFile } from "node:fs/promises";
 import { Queue } from "../src/queue.js";
 
 const HOME = homedir();
@@ -444,6 +444,139 @@ describe("Queue", () => {
         await loaded.load(tmpFile);
         assert.deepEqual(loaded.pinnedItems().map((i) => i.id), ["A"]);
         assert.deepEqual(loaded.items().map((i) => i.id), ["B"]);
+      } finally {
+        await unlink(tmpFile).catch(() => {});
+      }
+    });
+  });
+
+  describe("pinned repos", () => {
+    const REPO = "/home/user/my-project";
+    const OTHER = "/home/user/other";
+
+    beforeEach(() => {
+      queue.upsert({ id: "A", category: "permission", workspaceId: "W1", workspaceTitle: "Alpha", repoRoot: REPO, workspaceDir: REPO, body: "approve?" });
+      queue.upsert({ id: "B", category: "running", workspaceId: "W2", workspaceTitle: "Bravo", repoRoot: REPO, workspaceDir: `${REPO}/.claude/worktrees/feature`, body: "" });
+      queue.upsert({ id: "C", category: "idle", workspaceId: "W3", workspaceTitle: "Charlie", repoRoot: OTHER, workspaceDir: OTHER, body: "done" });
+      queue.upsert({ id: "H", category: "terminal", workspaceId: "WH", workspaceTitle: "Dashboard Host", repoRoot: REPO, workspaceDir: REPO, isHost: true, body: "" });
+    });
+
+    it("collapses the repo's workspaces into one group, leaving the host out", () => {
+      queue.pinRepo(REPO);
+      assert.deepEqual(queue.items().map((i) => i.id), ["C", "H"]);
+      const groups = queue.pinnedRepoGroups();
+      assert.equal(groups.length, 1);
+      assert.equal(groups[0].repoRoot, REPO);
+      assert.equal(groups[0].title, "my-project");
+      assert.deepEqual(groups[0].items.map((i) => i.id), ["A", "B"]);
+      assert.equal(groups[0].attention, 1);
+    });
+
+    it("absorbs individual pins in that repo", () => {
+      queue.pin("A");
+      queue.pinRepo(REPO);
+      assert.equal(queue.get("A").pinned, false);
+      assert.deepEqual(queue.pinnedItems(), []);
+    });
+
+    it("ignores an individual pin on a group member", () => {
+      queue.pinRepo(REPO);
+      queue.pin("A");
+      assert.deepEqual(queue.pinnedItems(), []);
+      assert.deepEqual(queue.pinnedRepoGroups()[0].items.map((i) => i.id), ["A", "B"]);
+    });
+
+    it("keeps a dismissed member in Dismissed, out of the group", () => {
+      queue.dismiss("B");
+      queue.pinRepo(REPO);
+      assert.deepEqual(queue.dismissedItems().map((i) => i.id), ["B"]);
+      assert.deepEqual(queue.pinnedRepoGroups()[0].items.map((i) => i.id), ["A"]);
+    });
+
+    it("adds a new workspace in the repo to the group", () => {
+      queue.pinRepo(REPO);
+      queue.upsert({ id: "D", category: "idle", workspaceId: "W4", workspaceTitle: "Delta", repoRoot: REPO, workspaceDir: REPO, body: "" });
+      assert.deepEqual(queue.pinnedRepoGroups()[0].items.map((i) => i.id), ["A", "B", "D"]);
+      assert.ok(!queue.items().some((i) => i.id === "D"));
+    });
+
+    it("leaves sessionCount unchanged when the repo is pinned", () => {
+      queue.pin("C");
+      const before = queue.sessionCount();
+      assert.equal(before, 3);
+      queue.pinRepo(REPO);
+      assert.equal(queue.sessionCount(), before);
+    });
+
+    it("leaves dismissed workspaces and the host out of sessionCount", () => {
+      queue.pinRepo(REPO);
+      queue.dismiss("B");
+      assert.equal(queue.sessionCount(), 2);
+    });
+
+    it("unpinRepo returns members to items(), unpinned", () => {
+      queue.pin("A");
+      queue.pinRepo(REPO);
+      queue.unpinRepo(REPO);
+      assert.deepEqual(queue.pinnedRepoGroups(), []);
+      assert.deepEqual(queue.pinnedItems(), []);
+      assert.deepEqual(queue.items().map((i) => i.id).sort(), ["A", "B", "C", "H"]);
+    });
+
+    it("hides an empty group but brings it back when the repo gets a workspace", () => {
+      queue.pinRepo(REPO);
+      queue.remove("A");
+      queue.remove("B");
+      assert.deepEqual(queue.pinnedRepoGroups(), []);
+      queue.upsert({ id: "E", category: "running", workspaceId: "W5", workspaceTitle: "Echo", repoRoot: REPO, workspaceDir: REPO, body: "" });
+      assert.deepEqual(queue.pinnedRepoGroups().map((g) => g.items.map((i) => i.id)), [["E"]]);
+    });
+
+    it("ignores invalid repo roots", () => {
+      queue.pinRepo(null);
+      queue.pinRepo("");
+      queue.pinRepo(42);
+      assert.deepEqual(queue.pinnedRepoGroups(), []);
+      assert.equal(queue.items().length, 4);
+    });
+
+    it("counts members as pinned and leaves them out of total and pending", () => {
+      queue.pin("C");
+      queue.pinRepo(REPO);
+      const stats = queue.stats();
+      assert.equal(stats.pinned, 3);
+      assert.equal(stats.total, 1);
+      assert.equal(stats.pending, 0);
+    });
+
+    it("sorts groups by title", () => {
+      queue.pinRepo(REPO);
+      queue.pinRepo(OTHER);
+      assert.deepEqual(queue.pinnedRepoGroups().map((g) => g.title), ["my-project", "other"]);
+    });
+
+    it("persists pinned repos across save/load", async () => {
+      const tmpFile = join(tmpdir(), `queue-pin-repo-test-${Date.now()}.json`);
+      try {
+        queue.pinRepo(REPO);
+        await queue.save(tmpFile);
+        const loaded = new Queue();
+        await loaded.load(tmpFile);
+        assert.deepEqual(loaded.pinnedRepoGroups().map((g) => g.repoRoot), [REPO]);
+        assert.deepEqual(loaded.items().map((i) => i.id), ["C", "H"]);
+      } finally {
+        await unlink(tmpFile).catch(() => {});
+      }
+    });
+
+    it("loads a saved file that has no pinnedRepos", async () => {
+      const tmpFile = join(tmpdir(), `queue-pin-repo-legacy-${Date.now()}.json`);
+      try {
+        await writeFile(tmpFile, JSON.stringify({ items: { C: queue.get("C") }, recentDirs: {} }));
+        const loaded = new Queue();
+        await loaded.load(tmpFile);
+        assert.deepEqual(loaded.pinnedRepoGroups(), []);
+        assert.deepEqual(loaded.items().map((i) => i.id), ["C"]);
       } finally {
         await unlink(tmpFile).catch(() => {});
       }

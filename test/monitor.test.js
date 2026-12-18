@@ -494,6 +494,60 @@ describe("Monitor terminal detection", () => {
     assert.equal(queue.pinnedItems().length, 0, "pinned item for a closed workspace should be reaped");
   });
 
+  it("removes a pinned-repo group member when its workspace no longer exists in cmux", async () => {
+    const state = {
+      workspaces: [{ id: "W1", title: "claude-session", directory: "/home/user/my-project" }],
+      agentWorkspaceIds: new Set(["W1"]),
+    };
+    const cmuxApi = {
+      listNotifications: async () => [],
+      listWorkspaces: async () => state.workspaces,
+      listTerminals: async () => [],
+      listAgentStates: async () => toAgentStates(state.agentWorkspaceIds),
+      listBypassWorkspaceIds: async () => new Set(),
+      readScreen: async () => null,
+    };
+    const resolveWorktreeFn = async () => ({ isWorktree: false, repoRoot: "/home/user/my-project", repoName: "my-project" });
+    const monitor = new Monitor(queue, { cmuxApi, resolveWorktreeFn });
+
+    await monitor.poll();
+    queue.pinRepo("/home/user/my-project");
+    assert.equal(queue.groupMemberItems().length, 1);
+
+    state.workspaces = [];
+    state.agentWorkspaceIds = new Set();
+    await monitor.poll();
+
+    assert.deepEqual(queue.groupMemberItems(), []);
+    assert.deepEqual(queue.pinnedRepoGroups(), []);
+  });
+
+  it("keeps one group member when its notification ID rotates", async () => {
+    const state = {
+      notifications: [{ id: "notif-1", category: "idle", workspaceId: "W1", surfaceId: "S1", body: "done" }],
+      workspaces: [{ id: "W1", title: "claude-session", directory: "/home/user/my-project" }],
+    };
+    const cmuxApi = {
+      listNotifications: async () => state.notifications,
+      listWorkspaces: async () => state.workspaces,
+      listTerminals: async () => [],
+      listAgentStates: async () => toAgentStates(new Set(["W1"])),
+      listBypassWorkspaceIds: async () => new Set(),
+      readScreen: async () => null,
+    };
+    const resolveWorktreeFn = async () => ({ isWorktree: false, repoRoot: "/home/user/my-project", repoName: "my-project" });
+    const monitor = new Monitor(queue, { cmuxApi, resolveWorktreeFn });
+
+    await monitor.poll();
+    queue.pinRepo("/home/user/my-project");
+
+    state.notifications = [{ id: "notif-2", category: "permission", workspaceId: "W1", surfaceId: "S1", body: "approve?" }];
+    await monitor.poll();
+
+    assert.equal(queue.items().length, 0);
+    assert.deepEqual(queue.groupMemberItems().map((i) => i.id), ["notif-2"]);
+  });
+
   it("sets bypassPermissions on synthetic running items", async () => {
     const cmuxApi = makeCmux({
       workspaces: [{ id: "W1", title: "claude-session", directory: "/home/user/project" }],
@@ -927,6 +981,32 @@ describe("Monitor tab order sync", () => {
     // silence. The pinned host stays first; that is cmux's constraint.
     assert.equal(calls.length, 1, "must not re-push an order cmux cannot apply");
     assert.deepEqual(cmuxApi.currentOrder("WIN1"), ["HOST", "W2", "W1"]);
+  });
+
+  it("puts pinned-repo group members after pinned workspaces and before unpinned groups", async () => {
+    const calls = [];
+    const cmuxApi = makeCmux({
+      workspaces: [
+        { id: "W4", windowId: "WIN1", title: "d-other", directory: "/home/user/other" },
+        { id: "W3", windowId: "WIN1", title: "c-member", directory: "/home/user/my-project/wt" },
+        { id: "W2", windowId: "WIN1", title: "b-member", directory: "/home/user/my-project" },
+        { id: "W1", windowId: "WIN1", title: "a-pinned", directory: "/home/user/pinned" },
+      ],
+      agentWorkspaceIds: new Set(["W1", "W2", "W3", "W4"]),
+      reorderWorkspaces: async (windowId, order) => calls.push({ windowId, order }),
+    });
+    const resolveWorktreeFn = async (dir) =>
+      dir.startsWith("/home/user/my-project") ? { isWorktree: false, repoRoot: "/home/user/my-project", repoName: "my-project" } : { isWorktree: false };
+    const monitor = new Monitor(queue, { cmuxApi, resolveWorktreeFn });
+
+    await monitor.poll();
+    queue.pin("synthetic-W1");
+    queue.pinRepo("/home/user/my-project");
+    calls.length = 0;
+    await monitor.poll();
+
+    assert.equal(calls.length, 1);
+    assert.deepEqual(calls[0].order, ["W1", "W2", "W3", "W4"]);
   });
 
   it("does not re-push when the dashboard host is already last", async () => {
