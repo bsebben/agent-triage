@@ -467,6 +467,97 @@ describe("Monitor terminal detection", () => {
     assert.deepEqual(queue.pinnedItems().map((i) => i.id), ["notif-2"]);
   });
 
+  describe("pinned awaiting flag", () => {
+    const setup = () => {
+      const state = { agentState: "running", selected: false, id: 1 };
+      const cmuxApi = {
+        listNotifications: async () => [
+          { id: `notif-${state.id}`, category: "completion", workspaceId: "W1", surfaceId: "S1", body: "done" },
+        ],
+        listWorkspaces: async () => [
+          { id: "W1", title: "claude-session", directory: "/home/user/project", selected: state.selected },
+        ],
+        listTerminals: async () => [],
+        listAgentStates: async () => new Map([["W1", { state: state.agentState }]]),
+        listBypassWorkspaceIds: async () => new Set(),
+        readScreen: async () => null,
+      };
+      const monitor = new Monitor(queue, { cmuxApi });
+      const awaiting = () => queue.pinnedItems()[0].awaiting;
+      return { state, monitor, awaiting };
+    };
+
+    it("sets when a pinned agent stops while unselected, and clears on select", async () => {
+      const { state, monitor, awaiting } = setup();
+      await monitor.poll();
+      queue.pin("notif-1");
+      await monitor.poll();
+      assert.equal(awaiting(), false, "still running");
+
+      state.agentState = "idle";
+      await monitor.poll();
+      assert.equal(awaiting(), true);
+
+      await monitor.poll();
+      assert.equal(awaiting(), true, "stays set while the user hasn't looked");
+
+      state.selected = true;
+      await monitor.poll();
+      assert.equal(awaiting(), false);
+    });
+
+    it("sets again for a later episode after the user left before the reply", async () => {
+      const { state, monitor, awaiting } = setup();
+      state.agentState = "idle";
+      state.selected = true;
+      await monitor.poll();
+      queue.pin("notif-1");
+
+      state.agentState = "running";
+      await monitor.poll();
+      state.selected = false;
+      await monitor.poll();
+      assert.equal(awaiting(), false);
+
+      state.agentState = "permission";
+      await monitor.poll();
+      assert.equal(awaiting(), true);
+    });
+
+    it("does not set when the agent stops while the workspace is selected", async () => {
+      const { state, monitor, awaiting } = setup();
+      state.selected = true;
+      await monitor.poll();
+      queue.pin("notif-1");
+      state.agentState = "idle";
+      await monitor.poll();
+      assert.equal(awaiting(), false);
+    });
+
+    it("does not set for a workspace that was already waiting when pinned", async () => {
+      const { state, monitor, awaiting } = setup();
+      state.agentState = "idle";
+      await monitor.poll();
+      queue.pin("notif-1");
+      await monitor.poll();
+      assert.equal(awaiting(), false);
+    });
+
+    it("carries the flag across a notification id rotation", async () => {
+      const { state, monitor, awaiting } = setup();
+      await monitor.poll();
+      queue.pin("notif-1");
+      state.agentState = "idle";
+      await monitor.poll();
+      assert.equal(awaiting(), true);
+
+      state.id = 2;
+      await monitor.poll();
+      assert.deepEqual(queue.pinnedItems().map((i) => i.id), ["notif-2"]);
+      assert.equal(awaiting(), true);
+    });
+  });
+
   it("reaps a pinned item when its workspace no longer exists in cmux", async () => {
     const state = {
       notifications: [],

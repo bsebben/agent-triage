@@ -445,6 +445,28 @@ describe("Queue", () => {
       assert.deepEqual(queue.pinnedItems().map((i) => i.category), ["idle"]);
     });
 
+    it("keeps the awaiting flag across upserts and clears it on unpin or dismiss", () => {
+      queue.pin("A");
+      queue.setAwaiting("A", true);
+      queue.upsert({ id: "A", category: "idle", workspaceId: "W1", workspaceTitle: "Alpha", body: "done" });
+      assert.equal(queue.get("A").awaiting, true);
+      queue.unpin("A");
+      assert.equal(queue.get("A").awaiting, false);
+
+      queue.pin("A");
+      queue.setAwaiting("A", true);
+      queue.dismiss("A");
+      assert.equal(queue.get("A").awaiting, false);
+    });
+
+    it("clearAwaitingForWorkspace reports whether anything was cleared", () => {
+      queue.pin("A");
+      queue.setAwaiting("A", true);
+      assert.equal(queue.clearAwaitingForWorkspace("W1"), true);
+      assert.equal(queue.get("A").awaiting, false);
+      assert.equal(queue.clearAwaitingForWorkspace("W1"), false);
+    });
+
     it("sorts pinned items by title", () => {
       queue.pin("B");
       queue.pin("A");
