@@ -431,6 +431,7 @@ const server = createServer(async (req, res) => {
       const { workspaceId, activate } = await readBody(req);
       await cmux.selectWorkspace(workspaceId);
       if (activate) cmux.activateCmux();
+      if (queue.clearAwaitingForWorkspace(workspaceId)) broadcast();
       return jsonResponse(res, { ok: true });
     }
 

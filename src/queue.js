@@ -52,6 +52,7 @@ export class Queue {
       dismissed: existing?.dismissed || false,
       dismissedAt: existing?.dismissedAt || null,
       pinned: existing?.pinned || false,
+      awaiting: existing?.awaiting || false,
       updatedAt: Date.now(),
       createdAt: existing?.createdAt || Date.now(),
     });
@@ -60,7 +61,7 @@ export class Queue {
   dismiss(id) {
     const item = this.#items.get(id);
     if (item) {
-      this.#items.set(id, { ...item, dismissed: true, dismissedAt: Date.now(), pinned: false });
+      this.#items.set(id, { ...item, dismissed: true, dismissedAt: Date.now(), pinned: false, awaiting: false });
     }
   }
 
@@ -76,7 +77,7 @@ export class Queue {
   unpin(id) {
     const item = this.#items.get(id);
     if (item) {
-      this.#items.set(id, { ...item, pinned: false });
+      this.#items.set(id, { ...item, pinned: false, awaiting: false });
     }
   }
 
@@ -94,6 +95,32 @@ export class Queue {
 
   unpinRepo(repoRoot) {
     this.#pinnedRepos.delete(repoRoot);
+    for (const [id, item] of this.#items) {
+      if (item.repoRoot === repoRoot && item.awaiting && !item.pinned) {
+        this.#items.set(id, { ...item, awaiting: false });
+      }
+    }
+  }
+
+  // Only meaningful on pinned items: the pill's "waiting on you" badge. Set
+  // when the agent stops for the user while they aren't looking, cleared once
+  // they look.
+  setAwaiting(id, awaiting) {
+    const item = this.#items.get(id);
+    if (item && item.awaiting !== awaiting) {
+      this.#items.set(id, { ...item, awaiting });
+    }
+  }
+
+  clearAwaitingForWorkspace(workspaceId) {
+    let cleared = false;
+    for (const item of this.#items.values()) {
+      if (item.workspaceId === workspaceId && item.awaiting) {
+        this.#items.set(item.id, { ...item, awaiting: false });
+        cleared = true;
+      }
+    }
+    return cleared;
   }
 
   remove(id) {
@@ -153,12 +180,13 @@ export class Queue {
     // pill stays available for starting a new one there.
     const groups = new Map();
     for (const repoRoot of this.#pinnedRepos) {
-      groups.set(repoRoot, { repoRoot, title: basename(repoRoot), attention: 0, items: [] });
+      groups.set(repoRoot, { repoRoot, title: basename(repoRoot), attention: 0, awaiting: 0, items: [] });
     }
     for (const item of this.groupMemberItems()) {
       const group = groups.get(item.repoRoot);
       group.items.push(item);
       if (!NON_PENDING.has(item.category)) group.attention++;
+      if (item.awaiting && !item.workspaceSelected) group.awaiting++;
     }
     return [...groups.values()]
       .map((g) => ({ ...g, items: g.items.sort(compareByTitle) }))

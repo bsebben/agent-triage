@@ -45,6 +45,13 @@ describe("renderPinnedStrip with pinned repos", () => {
     assert.match(html, /title="\/home\/user\/my-project"/);
   });
 
+  it("marks a group pill with a dot while a member is waiting on you", () => {
+    assert.doesNotMatch(renderPinnedStrip([], [group()]), /pin-badge/);
+    const html = renderPinnedStrip([], [group({ awaiting: 1 })]);
+    assert.match(html, /class="pin-badge"/);
+    assert.match(html, /waiting on you/);
+  });
+
   it("shows an attention badge only when a member waits on the user", () => {
     assert.doesNotMatch(renderPinnedStrip([], [group()]), /pin-attention/);
     assert.match(renderPinnedStrip([], [group({ attention: 1 })]), /class="pin-attention">1</);

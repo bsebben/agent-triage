@@ -510,6 +510,17 @@ describe("Queue", () => {
       assert.equal(groups[0].attention, 1);
     });
 
+    it("counts members awaiting you on the group and clears them when the repo is unpinned", () => {
+      queue.pinRepo(REPO);
+      queue.setAwaiting("A", true);
+      assert.equal(queue.pinnedRepoGroups()[0].awaiting, 1);
+      queue.upsert({ id: "A", category: "idle", workspaceId: "W1", workspaceTitle: "Alpha", repoRoot: REPO, workspaceDir: REPO, workspaceSelected: true, body: "" });
+      assert.equal(queue.pinnedRepoGroups()[0].awaiting, 0, "a selected member is not awaiting");
+      queue.upsert({ id: "A", category: "idle", workspaceId: "W1", workspaceTitle: "Alpha", repoRoot: REPO, workspaceDir: REPO, workspaceSelected: false, body: "" });
+      queue.unpinRepo(REPO);
+      assert.equal(queue.get("A").awaiting, false);
+    });
+
     it("absorbs individual pins in that repo", () => {
       queue.pin("A");
       queue.pinRepo(REPO);

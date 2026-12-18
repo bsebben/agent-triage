@@ -186,15 +186,21 @@ function renderPinnedStrip(pinned, pinnedRepos = []) {
       const expanded = expandedPinnedRepos.has(g.repoRoot) ? " expanded" : "";
       const active = g.items.some((i) => i.workspaceSelected) ? " active" : "";
       const empty = g.items.length === 0 ? " empty" : "";
+      const awaiting = g.awaiting > 0;
+      const dot = awaiting ? `<span class="pin-badge" aria-hidden="true"></span>` : "";
+      const label = awaiting ? `${g.repoRoot} (waiting on you)` : g.repoRoot;
       const badge = g.attention > 0 ? `<span class="pin-attention">${g.attention}</span>` : "";
-      return `<button class="pin-pill pin-group-pill${expanded}${active}${empty}" type="button" data-repo-root="${escapeHtml(g.repoRoot)}" title="${escapeHtml(g.repoRoot)}" onclick="togglePinnedRepo(this.dataset.repoRoot)">${escapeHtml(g.title)} · ${g.items.length}${badge}</button>`;
+      return `<button class="pin-pill pin-group-pill${expanded}${active}${empty}${awaiting ? " awaiting" : ""}" type="button" data-repo-root="${escapeHtml(g.repoRoot)}" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}" onclick="togglePinnedRepo(this.dataset.repoRoot)">${dot}${escapeHtml(g.title)} · ${g.items.length}${badge}</button>`;
     })
     .join("");
   const pills = pinned
     .map((i) => {
       const title = i.workspaceTitle || "Unknown";
       const active = i.workspaceSelected ? " active" : "";
-      return `<button class="pin-pill${active}" type="button" data-workspace-id="${escapeHtml(i.workspaceId)}" title="${escapeHtml(title)}" onclick="focusAgent(this.dataset.workspaceId)">${escapeHtml(title)}</button>`;
+      const awaiting = i.awaiting && !i.workspaceSelected;
+      const badge = awaiting ? `<span class="pin-badge" aria-hidden="true"></span>` : "";
+      const label = awaiting ? `${title} (waiting on you)` : title;
+      return `<button class="pin-pill${active}${awaiting ? " awaiting" : ""}" type="button" data-workspace-id="${escapeHtml(i.workspaceId)}" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}" onclick="focusAgent(this.dataset.workspaceId)">${badge}<span class="pin-title">${escapeHtml(title)}</span></button>`;
     })
     .join("");
   const disabledAttr = isAtWorkspaceLimit() ? " disabled" : "";

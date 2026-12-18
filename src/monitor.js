@@ -90,6 +90,7 @@ export class Monitor {
   #pollPending = false;
   #windowCount = 1;
   #hostWorkspaceId = null;
+  #wasAttention = new Map();
 
   constructor(queue, {
     pollIntervalMs = 5000,
@@ -156,6 +157,26 @@ export class Monitor {
         this.#queue.restore(item.id);
       }
     }
+  }
+
+  // A pinned workspace, or a member of a pinned repo, is "awaiting" the user from the moment its agent stops
+  // for them (running → idle/permission) while they aren't in it, until they
+  // select it. Pinned items are kept out of the pending counts, so this flag
+  // is what keeps a finished pinned workspace from being forgotten. Each new
+  // running → attention transition starts a fresh episode.
+  #updateAwaiting() {
+    for (const item of [...this.#queue.pinnedItems(), ...this.#queue.groupMemberItems()]) {
+      if (item.workspaceSelected) {
+        this.#queue.setAwaiting(item.id, false);
+      } else if (ATTENTION.has(item.category) && this.#wasAttention.get(item.workspaceId) === false) {
+        this.#queue.setAwaiting(item.id, true);
+      }
+    }
+    this.#wasAttention = new Map(
+      [...this.#queue.items(), ...this.#queue.pinnedItems(), ...this.#queue.groupMemberItems(), ...this.#queue.dismissedItems()]
+        .filter((i) => i.workspaceId)
+        .map((i) => [i.workspaceId, ATTENTION.has(i.category)])
+    );
   }
 
   // Debounces bursts of workspace events (e.g. holding cmd+↓ to cycle
@@ -292,7 +313,13 @@ export class Monitor {
       for (const item of this.#queue.pinnedItems()) {
         if (item.workspaceId) pinnedByWs.set(item.workspaceId, item);
       }
+      const awaitingByWs = new Map();
+      for (const item of [...this.#queue.pinnedItems(), ...this.#queue.groupMemberItems()]) {
+        if (item.awaiting && item.workspaceId) awaitingByWs.set(item.workspaceId, item);
+      }
       for (const item of [...this.#queue.items(), ...this.#queue.groupMemberItems()]) {
+        const prevAwaiting = awaitingByWs.get(item.workspaceId);
+        if (prevAwaiting && prevAwaiting.id !== item.id) this.#queue.setAwaiting(item.id, true);
         const prevPinned = pinnedByWs.get(item.workspaceId);
         if (prevPinned && prevPinned.id !== item.id) {
           // Unlike dismissed items, pinned ones stay pinned even on escalation.
@@ -308,6 +335,8 @@ export class Monitor {
         }
         this.#queue.remove(prev.id);
       }
+
+      this.#updateAwaiting();
 
       // Remove active (non-dismissed) items that cmux no longer reports.
       for (const item of [...this.#queue.items(), ...this.#queue.groupMemberItems()]) {

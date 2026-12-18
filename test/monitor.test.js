@@ -613,6 +613,59 @@ describe("Monitor terminal detection", () => {
     assert.deepEqual(queue.pinnedRepoGroups().map((g) => g.items.length), [0]);
   });
 
+  describe("pinned repo group awaiting flag", () => {
+    const REPO = "/home/user/my-project";
+    const setup = () => {
+      const state = { agentState: "running", selected: false, id: 1 };
+      const cmuxApi = {
+        listNotifications: async () => [
+          { id: `notif-${state.id}`, category: "completion", workspaceId: "W1", surfaceId: "S1", body: "done" },
+        ],
+        listWorkspaces: async () => [
+          { id: "W1", title: "claude-session", directory: REPO, selected: state.selected },
+        ],
+        listTerminals: async () => [],
+        listAgentStates: async () => new Map([["W1", { state: state.agentState }]]),
+        listBypassWorkspaceIds: async () => new Set(),
+        readScreen: async () => null,
+      };
+      const resolveWorktreeFn = async () => ({ isWorktree: false, repoRoot: REPO, repoName: "my-project" });
+      const monitor = new Monitor(queue, { cmuxApi, resolveWorktreeFn });
+      const awaiting = () => queue.pinnedRepoGroups()[0].awaiting;
+      return { state, monitor, awaiting };
+    };
+
+    it("sets for a member that stops while unselected, and clears on select", async () => {
+      const { state, monitor, awaiting } = setup();
+      await monitor.poll();
+      queue.pinRepo(REPO);
+      await monitor.poll();
+      assert.equal(awaiting(), 0);
+
+      state.agentState = "idle";
+      await monitor.poll();
+      assert.equal(awaiting(), 1);
+
+      state.selected = true;
+      await monitor.poll();
+      assert.equal(awaiting(), 0);
+    });
+
+    it("carries the flag across a member's notification id rotation", async () => {
+      const { state, monitor, awaiting } = setup();
+      await monitor.poll();
+      queue.pinRepo(REPO);
+      state.agentState = "idle";
+      await monitor.poll();
+      assert.equal(awaiting(), 1);
+
+      state.id = 2;
+      await monitor.poll();
+      assert.deepEqual(queue.pinnedRepoGroups()[0].items.map((i) => i.id), ["notif-2"]);
+      assert.equal(awaiting(), 1);
+    });
+  });
+
   it("keeps one group member when its notification ID rotates", async () => {
     const state = {
       notifications: [{ id: "notif-1", category: "idle", workspaceId: "W1", surfaceId: "S1", body: "done" }],
