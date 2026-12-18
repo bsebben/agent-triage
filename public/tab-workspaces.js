@@ -165,7 +165,7 @@ function closeRecentMenu() {
 function renderHostControl(host) {
   if (!host) return "";
   const selected = host.workspaceSelected ? " selected" : "";
-  return `<button class="host-control${selected}" type="button" data-workspace-id="${escapeHtml(host.workspaceId)}" title="Focus the workspace running this dashboard" onclick="event.stopPropagation();focusAgent(this.dataset.workspaceId)">Agent Triage Host</button>`;
+  return `<button class="host-control${selected}" type="button" data-workspace-id="${escapeHtml(host.workspaceId)}" title="agent triage host workspace" onclick="event.stopPropagation();focusAgent(this.dataset.workspaceId)">Agent Triage Host</button>`;
 }
 
 function renderPinnedStrip(pinned) {
