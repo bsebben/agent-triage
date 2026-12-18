@@ -149,11 +149,13 @@ export class Queue {
   }
 
   pinnedRepoGroups() {
+    // Every pinned repo gets a group, even with no open workspaces, so the
+    // pill stays available for starting a new one there.
     const groups = new Map();
+    for (const repoRoot of this.#pinnedRepos) {
+      groups.set(repoRoot, { repoRoot, title: basename(repoRoot), attention: 0, items: [] });
+    }
     for (const item of this.groupMemberItems()) {
-      if (!groups.has(item.repoRoot)) {
-        groups.set(item.repoRoot, { repoRoot: item.repoRoot, title: basename(item.repoRoot), attention: 0, items: [] });
-      }
       const group = groups.get(item.repoRoot);
       group.items.push(item);
       if (!NON_PENDING.has(item.category)) group.attention++;

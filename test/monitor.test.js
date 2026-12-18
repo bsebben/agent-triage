@@ -519,7 +519,7 @@ describe("Monitor terminal detection", () => {
     await monitor.poll();
 
     assert.deepEqual(queue.groupMemberItems(), []);
-    assert.deepEqual(queue.pinnedRepoGroups(), []);
+    assert.deepEqual(queue.pinnedRepoGroups().map((g) => g.items.length), [0]);
   });
 
   it("keeps one group member when its notification ID rotates", async () => {

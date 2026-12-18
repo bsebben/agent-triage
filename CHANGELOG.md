@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- Pin a repo to collapse all of its workspaces into one group pill in the pinned strip.
+- Pin a repo to collapse all of its workspaces into one group pill in the pinned strip. A pinned repo with no open workspaces stays on the strip, and expanding it offers New Session and New Terminal buttons for that repo.
 
 ## [1.90.0] - 2026-12-18
 

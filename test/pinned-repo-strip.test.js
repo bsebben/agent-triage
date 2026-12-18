@@ -93,8 +93,61 @@ describe("renderCard pin repo action", () => {
   });
 });
 
+describe("renderPinnedStrip with an empty pinned repo", () => {
+  const empty = () => group({ items: [], attention: 0 });
+
+  beforeEach(() => {
+    sandbox.state = {};
+    runInContext("expandedPinnedRepos.clear()", sandbox);
+    sandbox.isAtWorkspaceLimit = () => false;
+  });
+
+  it("still shows a dimmed pill with a zero count and no attention badge", () => {
+    const html = renderPinnedStrip([], [empty()]);
+    assert.match(html, /pin-group-pill[^"]*empty/);
+    assert.match(html, /my-project · 0/);
+    assert.doesNotMatch(html, /pin-attention/);
+  });
+
+  it("offers new session, new terminal and unpin repo once expanded, starting at the repo root", () => {
+    togglePinnedRepo(REPO);
+    const html = renderPinnedStrip([], [empty()]);
+    assert.match(html, /btn-new-session" data-cwd="\/home\/user\/my-project"/);
+    assert.match(html, /newWorkspace\(this\.dataset\.cwd\)/);
+    assert.match(html, /unpinRepo\(this\.dataset\.repoRoot\)/);
+    assert.match(html, /No open workspaces/);
+  });
+
+  it("offers the same new-workspace buttons on a group that has members", () => {
+    togglePinnedRepo(REPO);
+    const html = renderPinnedStrip([], [group()]);
+    assert.match(html, /btn-new-session" data-cwd="\/home\/user\/my-project"/);
+    assert.doesNotMatch(html, /No open workspaces/);
+  });
+
+  it("disables the new-workspace buttons at the workspace limit", () => {
+    sandbox.isAtWorkspaceLimit = () => true;
+    togglePinnedRepo(REPO);
+    const html = renderPinnedStrip([], [empty()]);
+    assert.match(html, /btn-new-session"[^>]*disabled/);
+  });
+
+  it("escapes the repo root in the new-workspace buttons", () => {
+    togglePinnedRepo('/home/user/"><img>');
+    const html = renderPinnedStrip([], [group({ repoRoot: '/home/user/"><img>', items: [] })]);
+    assert.doesNotMatch(html, /"><img>/);
+  });
+});
+
 describe("dropPinnedRepoMember", () => {
-  it("removes a closed member, recomputes attention and drops emptied groups", () => {
+  it("keeps a group that loses its last member, with a zero count", () => {
+    const afterClose = dropPinnedRepoMember([group({ items: [member("a")] })], "W-a");
+    assert.equal(afterClose.length, 1);
+    assert.deepEqual(afterClose[0].items, []);
+    assert.equal(afterClose[0].attention, 0);
+  });
+
+  it("removes a closed member and recomputes attention", () => {
     const groups = [
       group({ attention: 1, items: [member("a", { category: "permission" }), member("b")] }),
       { repoRoot: "/home/user/other", title: "other", attention: 0, items: [member("c", { repoRoot: "/home/user/other" })] },
@@ -104,6 +157,6 @@ describe("dropPinnedRepoMember", () => {
     assert.deepEqual(afterA[0].items.map((i) => i.id), ["b"]);
     assert.equal(afterA[0].attention, 0);
     const afterC = dropPinnedRepoMember(afterA, "W-c");
-    assert.deepEqual(afterC.map((g) => g.title), ["my-project"]);
+    assert.deepEqual(afterC.map((g) => [g.title, g.items.length]), [["my-project", 1], ["other", 0]]);
   });
 });

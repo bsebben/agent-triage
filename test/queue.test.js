@@ -523,11 +523,14 @@ describe("Queue", () => {
       assert.deepEqual(queue.items().map((i) => i.id).sort(), ["A", "B", "C", "H"]);
     });
 
-    it("hides an empty group but brings it back when the repo gets a workspace", () => {
+    it("keeps an empty group with no items or attention, and fills it when the repo gets a workspace", () => {
       queue.pinRepo(REPO);
       queue.remove("A");
       queue.remove("B");
-      assert.deepEqual(queue.pinnedRepoGroups(), []);
+      assert.deepEqual(
+        queue.pinnedRepoGroups().map((g) => ({ repoRoot: g.repoRoot, title: g.title, attention: g.attention, items: g.items })),
+        [{ repoRoot: REPO, title: "my-project", attention: 0, items: [] }]
+      );
       queue.upsert({ id: "E", category: "running", workspaceId: "W5", workspaceTitle: "Echo", repoRoot: REPO, workspaceDir: REPO, body: "" });
       assert.deepEqual(queue.pinnedRepoGroups().map((g) => g.items.map((i) => i.id)), [["E"]]);
     });

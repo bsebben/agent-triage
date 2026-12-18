@@ -886,6 +886,20 @@ body.shift-held .row-workspace-link.closable .pill-label-dangerous { display: in
 
 .pin-group-unpin:hover { color: var(--text); border-color: var(--text-dim); }
 
+.pin-group-header .group-actions {
+  opacity: 1;
+  margin-right: 8px;
+}
+
+.pin-group-pill.empty { opacity: 0.6; }
+.pin-group-pill.empty.expanded { opacity: 1; }
+
+.pin-group-empty {
+  padding: 4px 0 8px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
 .dismissed-group .group-header {
   color: var(--text-dim);
   font-size: 12px;
