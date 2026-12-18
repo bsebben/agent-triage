@@ -77,7 +77,7 @@ function renderWorkspaces() {
     ${renderRecentMenu(recentGroups, disabledAttr)}
   </div>`;
 
-  if (groups.length === 0 && pinned.length === 0 && (!dismissed || dismissed.length === 0)) {
+  if (groups.length === 0 && pinned.length === 0 && !state.host && (!dismissed || dismissed.length === 0)) {
     queue.innerHTML = html + `<div class="empty-state">No agent activity detected</div>`;
     return;
   }
@@ -90,13 +90,7 @@ function renderWorkspaces() {
         const title = g.title || "Unknown";
         const isCollapsed = collapsedGroups.has(title);
         const dir = g.directory || "";
-        // The host's dedicated group is always exactly one item \u2014 no new
-        // session/terminal affordance for it, same reasoning as its card:
-        // this group represents the dashboard's own tab, not a project.
-        const isHostGroup = g.items.some((i) => i.isHost);
-        const actions = isHostGroup
-          ? ""
-          : `<span class="group-actions" onclick="event.stopPropagation()">
+        const actions = `<span class="group-actions" onclick="event.stopPropagation()">
           <button class="btn-group-add btn-new-session" data-cwd="${escapeHtml(dir)}" onclick="newSession(this.dataset.cwd, event.shiftKey)" data-tip="New Session" data-tip-dangerous="New Session (dangerously)"${disabledAttr}>${claudeIcon()}</button>
           <button class="btn-group-add" data-cwd="${escapeHtml(dir)}" onclick="newWorkspace(this.dataset.cwd)" data-tip="New Terminal"${disabledAttr}>&gt;_</button>
         </span>`;
@@ -112,6 +106,7 @@ function renderWorkspaces() {
     )
     .join("");
 
+  const hostControl = renderHostControl(state.host);
   if (dismissed && dismissed.length > 0) {
     const dismissedCollapsed = collapsedGroups.has("Dismissed");
     html += `<div class="dismissed-drawer-spacer"></div>
@@ -119,9 +114,12 @@ function renderWorkspaces() {
       <div class="group-header" onclick="toggleGroup(this)">
         <span class="chevron${dismissedCollapsed ? " collapsed" : ""}">\u25bc</span> <span>Dismissed</span>
         <span class="count">(${dismissed.length})</span>
+        ${hostControl}
       </div>
       <div class="group-items${dismissedCollapsed ? " collapsed" : ""}">${dismissed.map((i) => renderCard(i, { isDismissed: true })).join("")}</div>
     </div>`;
+  } else if (hostControl) {
+    html += `<div class="dismissed-drawer-spacer"></div><div class="host-bar">${hostControl}</div>`;
   }
 
   queue.innerHTML = html;
@@ -160,6 +158,14 @@ function toggleRecentMenu(event) {
 function closeRecentMenu() {
   recentMenuOpen = false;
   render();
+}
+
+// The dashboard's own host workspace: focus-only, since closing or renaming it
+// from here would kill the terminal serving this page.
+function renderHostControl(host) {
+  if (!host) return "";
+  const selected = host.workspaceSelected ? " selected" : "";
+  return `<button class="host-control${selected}" type="button" data-workspace-id="${escapeHtml(host.workspaceId)}" title="Focus the workspace running this dashboard" onclick="event.stopPropagation();focusAgent(this.dataset.workspaceId)">Agent Triage Host</button>`;
 }
 
 function renderPinnedStrip(pinned) {

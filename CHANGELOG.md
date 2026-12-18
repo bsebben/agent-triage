@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.90.0] - 2026-12-18
+
+### Changed
+
+- The dashboard host workspace is no longer a group in the Workspaces list. It is an "Agent Triage Host" button at the bottom right, opposite the Dismissed drawer, that focuses the host workspace in cmux.
+
 ## [1.88.2] - 2026-12-17
 
 ### Changed

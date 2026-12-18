@@ -857,6 +857,39 @@ body.shift-held .row-workspace-link.closable .pill-label-dangerous { display: in
   padding: 0 8px 8px;
 }
 
+.host-bar {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(500px, 100%);
+  display: flex;
+  justify-content: flex-end;
+  padding: 6px 8px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  z-index: 5;
+}
+
+.host-control {
+  margin-left: auto;
+  padding: 2px 10px;
+  font-size: 12px;
+  color: var(--text-dim);
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.host-control:hover { color: var(--text); border-color: var(--text-dim); }
+
+.host-control.selected {
+  color: var(--text);
+  background: var(--card);
+  border-color: var(--clr-running);
+}
+
 .dismissed-drawer-spacer {
   height: 40px;
 }
