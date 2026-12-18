@@ -12,6 +12,9 @@ const refreshingWorkspaces = new Set();
 // Repo roots whose pinned group pill the user expanded. In memory only, so a
 // reload starts with every group collapsed.
 const expandedPinnedRepos = new Set();
+// Last workspace seen selected, so pinned repo groups collapse only when focus
+// moves, not on every render: a group expanded while focused elsewhere stays open.
+let lastSelectedWorkspaceId = null;
 let refreshAllInFlight = false;
 
 function saveCollapseState() {
@@ -60,6 +63,30 @@ function expandActiveGroup() {
   }
 }
 
+function selectedWorkspaceId() {
+  const items = [
+    ...(state.groups || []).flatMap((g) => g.items),
+    ...(state.pinned || []),
+    ...(state.pinnedRepos || []).flatMap((g) => g.items),
+    ...(state.dismissed || []),
+  ];
+  if (state.host) items.push(state.host);
+  return items.find((i) => i.workspaceSelected)?.workspaceId ?? null;
+}
+
+// Collapses expanded pinned repo groups once focus moves to a workspace outside
+// them. A gap with nothing selected is ignored so a transient poll can't close them.
+function collapsePinnedReposOnFocusChange() {
+  const selected = selectedWorkspaceId();
+  if (!selected || selected === lastSelectedWorkspaceId) return;
+  lastSelectedWorkspaceId = selected;
+  for (const g of state.pinnedRepos || []) {
+    if (expandedPinnedRepos.has(g.repoRoot) && !g.items.some((i) => i.workspaceId === selected)) {
+      expandedPinnedRepos.delete(g.repoRoot);
+    }
+  }
+}
+
 const PIN_SHAPE = `<path d="M9.8 1.5a.7.7 0 0 1 .5.2l4 4a.7.7 0 0 1-.2 1.1l-1.4.6-2.2 2.2.2 2.3a.7.7 0 0 1-.2.6l-.7.7a.7.7 0 0 1-1 0L6.2 10.6l-3.5 3.5-.8-.8 3.5-3.5-2.8-2.8a.7.7 0 0 1 0-1l.7-.7a.7.7 0 0 1 .6-.2l2.3.2 2.2-2.2.6-1.4a.7.7 0 0 1 .6-.4z" fill="currentColor"/>`;
 
 function renderGroupActions(g, disabledAttr = "", afterClick = "") {
@@ -82,6 +109,7 @@ function renderWorkspaces() {
 
   saveCollapseState();
   expandActiveGroup();
+  collapsePinnedReposOnFocusChange();
 
   let html = workspaceLimitBanner();
 

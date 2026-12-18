@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.93.1] - 2026-12-18
+
+### Fixed
+
+- An expanded pinned repo group now collapses as soon as you focus a workspace outside it. Moving between its own workspaces keeps it open, and a group you expand while focused elsewhere stays open until focus moves.
+
 ## [1.93.0] - 2026-12-18
 
 ### Added
