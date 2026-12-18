@@ -60,6 +60,20 @@ function expandActiveGroup() {
   }
 }
 
+const PIN_SHAPE = `<path d="M9.8 1.5a.7.7 0 0 1 .5.2l4 4a.7.7 0 0 1-.2 1.1l-1.4.6-2.2 2.2.2 2.3a.7.7 0 0 1-.2.6l-.7.7a.7.7 0 0 1-1 0L6.2 10.6l-3.5 3.5-.8-.8 3.5-3.5-2.8-2.8a.7.7 0 0 1 0-1l.7-.7a.7.7 0 0 1 .6-.2l2.3.2 2.2-2.2.6-1.4a.7.7 0 0 1 .6-.4z" fill="currentColor"/>`;
+
+function renderGroupActions(g, disabledAttr = "", afterClick = "") {
+  const dir = escapeHtml(g.directory || "");
+  const pinRepoBtn = g.repoRoot
+    ? `<button class="btn-group-add btn-group-pin" data-repo-root="${escapeHtml(g.repoRoot)}" onclick="${afterClick}pinRepo(this.dataset.repoRoot)" data-tip="Pin repo"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg" aria-label="Pin repo">${PIN_SHAPE}</svg></button>`
+    : "";
+  return `<span class="group-actions" onclick="event.stopPropagation()">
+          ${pinRepoBtn}
+          <button class="btn-group-add btn-new-session" data-cwd="${dir}" onclick="${afterClick}newSession(this.dataset.cwd, event.shiftKey)" data-tip="New Session" data-tip-dangerous="New Session (dangerously)"${disabledAttr}>${claudeIcon()}</button>
+          <button class="btn-group-add" data-cwd="${dir}" onclick="${afterClick}newWorkspace(this.dataset.cwd)" data-tip="New Terminal"${disabledAttr}>&gt;_</button>
+        </span>`;
+}
+
 function renderWorkspaces() {
   const { groups, dismissed, recentGroups } = state;
   const pinned = state.pinned || [];
@@ -93,11 +107,7 @@ function renderWorkspaces() {
       (g) => {
         const title = g.title || "Unknown";
         const isCollapsed = collapsedGroups.has(title);
-        const dir = g.directory || "";
-        const actions = `<span class="group-actions" onclick="event.stopPropagation()">
-          <button class="btn-group-add btn-new-session" data-cwd="${escapeHtml(dir)}" onclick="newSession(this.dataset.cwd, event.shiftKey)" data-tip="New Session" data-tip-dangerous="New Session (dangerously)"${disabledAttr}>${claudeIcon()}</button>
-          <button class="btn-group-add" data-cwd="${escapeHtml(dir)}" onclick="newWorkspace(this.dataset.cwd)" data-tip="New Terminal"${disabledAttr}>&gt;_</button>
-        </span>`;
+        const actions = renderGroupActions(g, disabledAttr);
         return `<div class="group">
       <div class="group-header" onclick="toggleGroup(this)">
         <span class="chevron${isCollapsed ? " collapsed" : ""}">\u25bc</span> <span>${escapeHtml(title)}</span>
@@ -140,10 +150,7 @@ function renderRecentMenu(recentGroups, disabledAttr) {
       const ago = g.lastSeenAt ? `<span class="recent-ago">${timeAgo(g.lastSeenAt)}</span>` : "";
       return `<div class="recent-row">
         <span class="recent-row-title" title="${escapeHtml(dir)}">${escapeHtml(title)}</span>${ago}
-        <span class="recent-row-actions">
-          <button class="btn-group-add btn-new-session" data-cwd="${escapeHtml(dir)}" onclick="closeRecentMenu();newSession(this.dataset.cwd, event.shiftKey)" data-tip="New Session" data-tip-dangerous="New Session (dangerously)"${disabledAttr}>${claudeIcon()}</button>
-          <button class="btn-group-add" data-cwd="${escapeHtml(dir)}" onclick="closeRecentMenu();newWorkspace(this.dataset.cwd)" data-tip="New Terminal"${disabledAttr}>&gt;_</button>
-        </span>
+        ${renderGroupActions(g, disabledAttr, "closeRecentMenu();").replace('class="group-actions"', 'class="recent-row-actions"')}
       </div>`;
     })
     .join("");
@@ -258,25 +265,20 @@ function renderCard(item, { isDismissed = false, isPinned = false, isGroupMember
     ? ""
     : `<a class="card-edit" data-workspace-id="${escapeHtml(item.workspaceId)}" data-title="${escapeHtml(cardTitle)}" onclick="event.stopPropagation();startRename(this,this.dataset.workspaceId,this.dataset.title)">&#9998;</a>`;
 
-  const PIN_SHAPE = `<path d="M9.8 1.5a.7.7 0 0 1 .5.2l4 4a.7.7 0 0 1-.2 1.1l-1.4.6-2.2 2.2.2 2.3a.7.7 0 0 1-.2.6l-.7.7a.7.7 0 0 1-1 0L6.2 10.6l-3.5 3.5-.8-.8 3.5-3.5-2.8-2.8a.7.7 0 0 1 0-1l.7-.7a.7.7 0 0 1 .6-.2l2.3.2 2.2-2.2.6-1.4a.7.7 0 0 1 .6-.4z" fill="currentColor"/>`;
   const EYE_SHAPE = `<path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z"/><circle cx="8" cy="8" r="2"/>`;
   const SLASH = `<path d="M2 2l12 12"/>`;
-  const FOLDER_SHAPE = `<path d="M1.5 4a1 1 0 0 1 1-1h3.6l1.5 1.5h5.9a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1z"/>`;
   const iconLink = (label, fn, shapes) =>
     `<a class="card-icon-btn" data-tip="${label}" onclick="event.stopPropagation();${fn}('${item.id}')"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg" aria-label="${label}">${shapes}</svg></a>`;
   const pinBtn = iconLink("Pin", "pin", PIN_SHAPE);
-  const pinRepoBtn = item.repoRoot && !item.isHost && !isDismissed && !isGroupMember
-    ? `<a class="card-icon-btn" data-tip="Pin repo" data-repo-root="${escapeHtml(item.repoRoot)}" onclick="event.stopPropagation();pinRepo(this.dataset.repoRoot)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg" aria-label="Pin repo">${FOLDER_SHAPE}</svg></a>`
-    : "";
   const dismissBtn = item.isHost
     ? ""
     : isPinned
-      ? pinRepoBtn + iconLink("Unpin", "unpin", PIN_SHAPE + SLASH)
+      ? iconLink("Unpin", "unpin", PIN_SHAPE + SLASH)
       : isDismissed
         ? iconLink("Restore", "restore", EYE_SHAPE)
         : isGroupMember
           ? iconLink("Dismiss", "dismiss", EYE_SHAPE + SLASH)
-          : pinBtn + pinRepoBtn + iconLink("Dismiss", "dismiss", EYE_SHAPE + SLASH);
+          : pinBtn + iconLink("Dismiss", "dismiss", EYE_SHAPE + SLASH);
 
   const closeBtn = item.isHost
     ? ""

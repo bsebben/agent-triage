@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.92.0] - 2026-12-18
+
+### Changed
+
+- Pin a repo from its group header in the Workspaces list instead of from a workspace card. The folder icon on cards is gone; hover a group header and use its pin button. Groups that are not git repos have no pin button.
+
 ## [1.91.0] - 2026-12-18
 
 ### Added
