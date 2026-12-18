@@ -102,9 +102,7 @@ export class Queue {
     }
   }
 
-  // Only meaningful on pinned items: the pill's "waiting on you" badge. Set
-  // when the agent stops for the user while they aren't looking, cleared once
-  // they look.
+  // Drives the pinned pill's "waiting on you" dot; unset once the user looks.
   setAwaiting(id, awaiting) {
     const item = this.#items.get(id);
     if (item && item.awaiting !== awaiting) {
