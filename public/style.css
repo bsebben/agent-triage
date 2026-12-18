@@ -825,6 +825,27 @@ body.shift-held .row-workspace-link.closable .pill-label-dangerous { display: in
   cursor: pointer;
 }
 
+.pin-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pin-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pin-badge {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--clr-permission, #f0883e);
+}
+
+.pin-pill.awaiting { color: var(--text); border-color: var(--clr-permission, #f0883e); }
+
 .pin-pill:hover { color: var(--text); border-color: var(--text-dim); }
 
 .pin-pill.active {

@@ -445,6 +445,28 @@ describe("Queue", () => {
       assert.deepEqual(queue.pinnedItems().map((i) => i.category), ["idle"]);
     });
 
+    it("keeps the awaiting flag across upserts and clears it on unpin or dismiss", () => {
+      queue.pin("A");
+      queue.setAwaiting("A", true);
+      queue.upsert({ id: "A", category: "idle", workspaceId: "W1", workspaceTitle: "Alpha", body: "done" });
+      assert.equal(queue.get("A").awaiting, true);
+      queue.unpin("A");
+      assert.equal(queue.get("A").awaiting, false);
+
+      queue.pin("A");
+      queue.setAwaiting("A", true);
+      queue.dismiss("A");
+      assert.equal(queue.get("A").awaiting, false);
+    });
+
+    it("clearAwaitingForWorkspace reports whether anything was cleared", () => {
+      queue.pin("A");
+      queue.setAwaiting("A", true);
+      assert.equal(queue.clearAwaitingForWorkspace("W1"), true);
+      assert.equal(queue.get("A").awaiting, false);
+      assert.equal(queue.clearAwaitingForWorkspace("W1"), false);
+    });
+
     it("sorts pinned items by title", () => {
       queue.pin("B");
       queue.pin("A");
@@ -486,6 +508,17 @@ describe("Queue", () => {
       assert.equal(groups[0].title, "my-project");
       assert.deepEqual(groups[0].items.map((i) => i.id), ["A", "B"]);
       assert.equal(groups[0].attention, 1);
+    });
+
+    it("counts members awaiting you on the group and clears them when the repo is unpinned", () => {
+      queue.pinRepo(REPO);
+      queue.setAwaiting("A", true);
+      assert.equal(queue.pinnedRepoGroups()[0].awaiting, 1);
+      queue.upsert({ id: "A", category: "idle", workspaceId: "W1", workspaceTitle: "Alpha", repoRoot: REPO, workspaceDir: REPO, workspaceSelected: true, body: "" });
+      assert.equal(queue.pinnedRepoGroups()[0].awaiting, 0, "a selected member is not awaiting");
+      queue.upsert({ id: "A", category: "idle", workspaceId: "W1", workspaceTitle: "Alpha", repoRoot: REPO, workspaceDir: REPO, workspaceSelected: false, body: "" });
+      queue.unpinRepo(REPO);
+      assert.equal(queue.get("A").awaiting, false);
     });
 
     it("absorbs individual pins in that repo", () => {

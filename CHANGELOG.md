@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.93.0] - 2026-12-18
+
+### Added
+
+- Pinned workspace pills, and pinned repo group pills, show a dot when a workspace is waiting on you: its agent finished or asked something while you weren't in it. The dot clears when you click the pill or select the workspace in cmux, and comes back the next time the agent stops while you're away. A group pill's dot is on while any of its workspaces is waiting.
+
 ## [1.92.0] - 2026-12-18
 
 ### Changed
