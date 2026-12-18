@@ -16,7 +16,7 @@ createContext(sandbox);
 for (const file of ["../public/workspace-links.js", "../public/tab-workspaces.js"]) {
   runInContext(readFileSync(new URL(file, import.meta.url), "utf-8"), sandbox);
 }
-const { renderPinnedStrip, renderCard, togglePinnedRepo, dropPinnedRepoMember } = sandbox;
+const { renderPinnedStrip, renderCard, renderGroupActions, togglePinnedRepo, dropPinnedRepoMember } = sandbox;
 
 const REPO = "/home/user/my-project";
 
@@ -70,26 +70,57 @@ describe("renderPinnedStrip with pinned repos", () => {
   });
 });
 
-describe("renderCard pin repo action", () => {
-  it("offers Pin repo for a workspace in a repo, reading the root from a data attribute", () => {
-    const html = renderCard(member("a"));
+describe("group header pin repo action", () => {
+  const plainGroup = (overrides = {}) => ({ title: "my-project", directory: REPO, repoRoot: REPO, items: [], ...overrides });
+
+  it("offers Pin repo on a repo group, reading the root from a data attribute", () => {
+    const html = renderGroupActions(plainGroup());
     assert.match(html, /data-tip="Pin repo"/);
     assert.match(html, /data-repo-root="\/home\/user\/my-project"/);
     assert.match(html, /pinRepo\(this\.dataset\.repoRoot\)/);
   });
 
-  it("does not offer Pin repo without a repo root", () => {
-    assert.doesNotMatch(renderCard(member("a", { repoRoot: null })), /Pin repo/);
+  it("pins the repo root, not the directory new sessions start in", () => {
+    const html = renderGroupActions(plainGroup({ directory: "/home/user/elsewhere" }));
+    assert.match(html, /data-repo-root="\/home\/user\/my-project"/);
+    assert.match(html, /btn-new-session" data-cwd="\/home\/user\/elsewhere"/);
   });
 
-  it("does not offer Pin repo on the host", () => {
-    assert.doesNotMatch(renderCard(member("a", { isHost: true })), /Pin repo/);
+  it("does not offer Pin repo for a group that is not a git repo", () => {
+    assert.doesNotMatch(renderGroupActions(plainGroup({ repoRoot: null })), /Pin repo/);
   });
 
-  it("gives a group member card no individual pin or pin repo action", () => {
-    const html = renderCard(member("a"), { isGroupMember: true });
-    assert.doesNotMatch(html, /data-tip="Pin"/);
+  it("runs the given prefix before every action so the Recent menu can close first", () => {
+    const html = renderGroupActions(plainGroup(), "", "closeRecentMenu();");
+    assert.match(html, /onclick="closeRecentMenu\(\);pinRepo\(/);
+    assert.match(html, /onclick="closeRecentMenu\(\);newSession\(/);
+    assert.match(html, /onclick="closeRecentMenu\(\);newWorkspace\(/);
+  });
+
+  it("keeps the new session and new terminal buttons", () => {
+    const html = renderGroupActions(plainGroup());
+    assert.match(html, /btn-new-session/);
+    assert.match(html, /newWorkspace\(this\.dataset\.cwd\)/);
+  });
+});
+
+describe("renderCard no longer offers a per-card Pin repo", () => {
+  it("shows no Pin repo on an unpinned card", () => {
+    assert.doesNotMatch(renderCard(member("a")), /Pin repo/);
+  });
+
+  it("keeps the individual Pin action on an unpinned card", () => {
+    assert.match(renderCard(member("a")), /data-tip="Pin"/);
+  });
+
+  it("shows only Unpin on a pinned card", () => {
+    const html = renderCard(member("a"), { isPinned: true });
+    assert.match(html, /data-tip="Unpin"/);
     assert.doesNotMatch(html, /Pin repo/);
+  });
+
+  it("gives a group member card no individual pin action", () => {
+    assert.doesNotMatch(renderCard(member("a"), { isGroupMember: true }), /data-tip="Pin"/);
   });
 });
 

@@ -477,6 +477,7 @@ main { padding: 8px; position: relative; }
 .btn-group-add:hover { color: var(--text); border-color: var(--text-dim); }
 .btn-group-add:disabled { opacity: 0.35; cursor: not-allowed; pointer-events: none; }
 .btn-group-add .claude-icon { width: 12px; height: 12px; vertical-align: -1px; }
+.btn-group-pin svg { width: 12px; height: 12px; vertical-align: -1px; }
 
 .card {
   --bypass-shadow: 0 0 0 0 transparent;

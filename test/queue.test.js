@@ -119,6 +119,22 @@ describe("Queue", () => {
     assert.equal(zp.items.length, 2);
   });
 
+  it("exposes the repo root on a repo group and null on a plain directory group", () => {
+    queue.upsert({ id: "A", category: "idle", workspaceId: "W1", workspaceDir: `${HOME}/workspace/my-project`, repoRoot: `${HOME}/workspace/my-project`, body: "" });
+    queue.upsert({ id: "B", category: "idle", workspaceId: "W2", workspaceDir: `${HOME}/workspace/scratch`, body: "" });
+    const { groups } = queue.grouped();
+    assert.equal(groups.find((g) => g.title === "~/workspace/my-project").repoRoot, `${HOME}/workspace/my-project`);
+    assert.equal(groups.find((g) => g.title === "~/workspace/scratch").repoRoot, null);
+  });
+
+  it("keeps the repo root on a recent group after its workspaces close", () => {
+    queue.upsert({ id: "A", category: "idle", workspaceId: "W1", workspaceDir: `${HOME}/workspace/my-project`, repoRoot: `${HOME}/workspace/my-project`, body: "" });
+    queue.grouped();
+    queue.remove("A");
+    const { recentGroups } = queue.grouped();
+    assert.equal(recentGroups[0].repoRoot, `${HOME}/workspace/my-project`);
+  });
+
   it("groups worktrees of the same repo with the main checkout", () => {
     queue.upsert({
       id: "A",

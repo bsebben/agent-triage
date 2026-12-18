@@ -196,14 +196,19 @@ export class Queue {
         // "New session"/"New terminal" start at the repo root, not at whichever
         // worktree the group's highest-priority item happens to live in — a new
         // session shouldn't silently inherit a worktree the user didn't pick.
-        groups.set(groupKey, { title: groupKey, directory: item.repoRoot || item.workspaceDir || rawGroupKey, items: [] });
+        groups.set(groupKey, {
+          title: groupKey,
+          directory: item.repoRoot || item.workspaceDir || rawGroupKey,
+          repoRoot: item.repoRoot || null,
+          items: [],
+        });
       }
       groups.get(groupKey).items.push(item);
     }
 
     const now = Date.now();
     for (const [key, group] of groups) {
-      this.#recentDirs.set(key, { label: key, directory: group.directory, lastSeenAt: now });
+      this.#recentDirs.set(key, { label: key, directory: group.directory, repoRoot: group.repoRoot, lastSeenAt: now });
     }
     this.#pruneRecentDirs();
 
@@ -215,7 +220,7 @@ export class Queue {
       .filter((d) => !groups.has(d.label) && d.label !== hostDirLabel)
       .sort((a, b) => b.lastSeenAt - a.lastSeenAt)
       .slice(0, maxRecent)
-      .map((d) => ({ title: d.label, directory: d.directory, items: [], recent: true, lastSeenAt: d.lastSeenAt }));
+      .map((d) => ({ title: d.label, directory: d.directory, repoRoot: d.repoRoot || null, items: [], recent: true, lastSeenAt: d.lastSeenAt }));
 
     return { groups: activeGroups, recentGroups };
   }
