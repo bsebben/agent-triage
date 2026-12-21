@@ -1403,17 +1403,41 @@ body.shift-held .row-workspace-link.closable .pill-label-dangerous { display: in
   color: var(--text);
 }
 /* The rail stops at each badge instead of running behind it, so it can't show through a
-   draft row's faded badge. The 3px overhang bridges half of the gap between rows. */
-.pull-stack-block .pull-row:not(:first-child)::before,
-.pull-stack-block .pull-row:not(:last-child)::after {
+   draft row's faded badge. The 3px overhang bridges half of the gap between rows. It hangs
+   off the title cell because generated content on a table row adds an extra column. */
+.pull-stack-block .pull-row:not(:first-child) > .pull-title::before,
+.pull-stack-block .pull-title::after,
+.pull-stack-base::before {
   content: "";
   position: absolute;
   left: -15px;
   width: 2px;
   background: color-mix(in srgb, var(--clr-running) 60%, transparent);
 }
-.pull-stack-block .pull-row:not(:first-child)::before { top: -3px; bottom: calc(50% + 9px); }
-.pull-stack-block .pull-row:not(:last-child)::after { top: calc(50% + 9px); bottom: -3px; }
+.pull-stack-block .pull-row:not(:first-child) > .pull-title::before { top: -3px; bottom: calc(50% + 9px); }
+.pull-stack-block .pull-title::after { top: calc(50% + 9px); bottom: -3px; }
+.pull-stack-base::before { top: -3px; bottom: calc(50% + 4px); }
+
+/* The branch the stack merges into, where the rail ends in a dot instead of a layer number. */
+.pull-stack-base {
+  position: relative;
+  margin-bottom: 4px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+}
+.pull-stack-base::after {
+  content: "";
+  position: absolute;
+  left: -18px;
+  top: calc(50% - 4px);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--clr-running);
+}
 
 .pull-deploy { white-space: nowrap; width: 1px; padding: 6px 4px; text-align: center; }
 .pull-merged-age { margin-right: 6px; font-size: 11px; color: var(--text-dim); font-variant-numeric: tabular-nums; }

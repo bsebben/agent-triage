@@ -73,7 +73,7 @@ query($q: String!, $n: Int!, $after: String) {
         headRefName
         baseRefName
         stackEntry { position }
-        stack { id size }
+        stack { id size baseRefName }
         reviewDecision
         mergeStateStatus
         mergeCommit { oid }
@@ -588,14 +588,16 @@ function summarize(node) {
   };
 }
 
-// `stack` is the PR's slot in a native GitHub stack. `offBase` is the base branch of a PR
-// that targets something other than the repo's default branch without being in a stack, so
-// it reads as a branch someone stacked by hand and should either be stacked properly or
-// retargeted. Missing default-branch data never flags a PR.
+// `stack` is the PR's slot in a native GitHub stack, and `stack.base` the branch the whole
+// stack merges into (a layer's own base is usually the layer below it). `offBase` is the
+// base branch of a PR that targets something other than the repo's default branch without
+// being in a stack, so it reads as a branch someone stacked by hand and should either be
+// stacked properly or retargeted. Missing default-branch data never flags a PR.
 export function stackInfo(node) {
   const position = node.stackEntry?.position;
   if (Number.isInteger(position)) {
-    return { stack: { id: node.stack?.id ?? null, position, size: node.stack?.size ?? null }, offBase: null };
+    const { id = null, size = null, baseRefName: base = null } = node.stack ?? {};
+    return { stack: { id, position, size, base }, offBase: null };
   }
   const base = node.baseRefName;
   const defaultBranch = node.repository?.defaultBranchRef?.name;
