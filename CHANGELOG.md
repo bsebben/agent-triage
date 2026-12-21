@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.95.0] - 2026-12-21
+
+### Changed
+
+- Stacks in the Pull Requests tab now read bottom-up: the base PR is the last row, and the branch the stack merges into is labeled below it.
+
+### Fixed
+
+- Stacked PR rows no longer shift out of their columns when the Pull Requests tab is wide.
+
 ## [1.94.0] - 2026-12-21
 
 ### Added

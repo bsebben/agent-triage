@@ -265,8 +265,8 @@ function repoMergedLink(group) {
   return `<a class="pulls-repo-more" href="${escapeHtml(url)}" target="_blank" rel="noopener" title="View all merged PRs for this repo on GitHub" onclick="openExternalClick(event, '${escapeHtml(url)}')">more →</a>`;
 }
 
-// Splits a repo's PRs into blocks: { layers } for two or more PRs of one native stack, in
-// stack order, and { prs } for each run of other PRs. A stack sits where its first-sorted PR
+// Splits a repo's PRs into blocks: { layers } for two or more PRs of one native stack, top
+// layer first, and { prs } for each run of other PRs. A stack sits where its first-sorted PR
 // was. Membership comes from GitHub's stack id, not the branches: a filter can hide a middle
 // layer, and GitHub retargets a layer to the default branch once the one below it merges.
 function groupStacks(prs) {
@@ -289,7 +289,7 @@ function groupStacks(prs) {
       else blocks.push({ prs: [pr] });
     } else if (!placed.has(id)) {
       placed.add(id);
-      blocks.push({ layers: layers.sort((a, b) => a.stack.position - b.stack.position) });
+      blocks.push({ layers: layers.sort((a, b) => b.stack.position - a.stack.position) });
     }
   }
   return blocks;
@@ -299,11 +299,13 @@ function renderPullBlock(block, renderRow) {
   const table = (rows) => `<table class="pulls-table"><tbody>${rows}</tbody></table>`;
   if (block.prs) return table(block.prs.map((pr) => renderRow(pr, false)).join(""));
   const shown = block.layers.length;
-  const { size } = block.layers[0].stack;
+  const { size, base } = block.layers[0].stack;
   const count = size > shown ? `${shown} of ${size} PRs` : `${shown} PRs`;
+  const baseLabel = base ? `<div class="pull-stack-base" title="The branch this stack merges into">${escapeHtml(base)}</div>` : "";
   return `<div class="pull-stack-block" role="group" aria-label="Stack, ${count}">
     <div class="pull-stack-header">${iconStack()}Stack · ${count}</div>
     ${table(block.layers.map((pr) => renderRow(pr, true)).join(""))}
+    ${baseLabel}
   </div>`;
 }
 
