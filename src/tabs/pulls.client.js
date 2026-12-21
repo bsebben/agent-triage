@@ -265,9 +265,52 @@ function repoMergedLink(group) {
   return `<a class="pulls-repo-more" href="${escapeHtml(url)}" target="_blank" rel="noopener" title="View all merged PRs for this repo on GitHub" onclick="openExternalClick(event, '${escapeHtml(url)}')">more →</a>`;
 }
 
+// Splits a repo's PRs into blocks: { layers } for two or more PRs of one native stack, in
+// stack order, and { prs } for each run of other PRs. A stack sits where its first-sorted PR
+// was. Membership comes from GitHub's stack id, not the branches: a filter can hide a middle
+// layer, and GitHub retargets a layer to the default branch once the one below it merges.
+function groupStacks(prs) {
+  const stacks = new Map();
+  for (const pr of prs) {
+    const id = pr.stack?.id;
+    if (!id) continue;
+    if (!stacks.has(id)) stacks.set(id, []);
+    stacks.get(id).push(pr);
+  }
+
+  const blocks = [];
+  const placed = new Set();
+  for (const pr of prs) {
+    const id = pr.stack?.id;
+    const layers = stacks.get(id) || [];
+    if (layers.length < 2) {
+      const last = blocks[blocks.length - 1];
+      if (last?.prs) last.prs.push(pr);
+      else blocks.push({ prs: [pr] });
+    } else if (!placed.has(id)) {
+      placed.add(id);
+      blocks.push({ layers: layers.sort((a, b) => a.stack.position - b.stack.position) });
+    }
+  }
+  return blocks;
+}
+
+function renderPullBlock(block, renderRow) {
+  const table = (rows) => `<table class="pulls-table"><tbody>${rows}</tbody></table>`;
+  if (block.prs) return table(block.prs.map((pr) => renderRow(pr, false)).join(""));
+  const shown = block.layers.length;
+  const { size } = block.layers[0].stack;
+  const count = size > shown ? `${shown} of ${size} PRs` : `${shown} PRs`;
+  return `<div class="pull-stack-block" role="group" aria-label="Stack, ${count}">
+    <div class="pull-stack-header">${iconStack()}Stack · ${count}</div>
+    ${table(block.layers.map((pr) => renderRow(pr, true)).join(""))}
+  </div>`;
+}
+
 function renderPullGroup(group, showAuthor, subTab, slaDays) {
   const key = `${subTab}:${group.repo}`;
   const isCollapsed = collapsedPullRepos.has(key);
+  const renderRow = (pr, inStackBlock) => renderPullRow(pr, showAuthor, group.repo, subTab, slaDays, inStackBlock);
   return `<div class="pulls-repo-group">
     <div class="pulls-repo-group-header" data-repo-key="${escapeHtml(key)}" onclick="togglePullRepo('${escapeHtml(key)}', this)">
       <span class="chevron${isCollapsed ? " collapsed" : ""}">▼</span>
@@ -276,9 +319,7 @@ function renderPullGroup(group, showAuthor, subTab, slaDays) {
       ${subTab === "merged" ? repoMergedLink(group) : ""}
     </div>
     <div class="group-items pull-group-items${isCollapsed ? " collapsed" : ""}">
-      <table class="pulls-table">
-        <tbody>${group.prs.map((pr) => renderPullRow(pr, showAuthor, group.repo, subTab, slaDays)).join("")}</tbody>
-      </table>
+      ${groupStacks(group.prs).map((block) => renderPullBlock(block, renderRow)).join("")}
     </div>
   </div>`;
 }
@@ -457,13 +498,23 @@ function yourReviewPill(pr) {
   return `<span class="pull-rev-group pull-rev-yours" title="${title}" aria-label="${title}"><span class="pull-ci-label">You</span>${icon}</span>`;
 }
 
+function stackLayerTitle({ position, size }) {
+  return size ? `Layer ${position} of ${size} in a stack` : `Layer ${position} in a stack`;
+}
+
+// The layer number on a stack block's rail, which stands in for the row's stack pill.
+function stackLayerBadge(pr) {
+  const title = stackLayerTitle(pr.stack);
+  return `<span class="pull-stack-layer" title="${title}" aria-label="${title}">${pr.stack.position}</span>`;
+}
+
 // A PR in a native stack shows its slot; one aimed at a non-default base without being in a
 // stack gets "base!", since it should be stacked properly or retargeted.
 function stackPill(pr) {
   if (pr.stack) {
     const { position, size } = pr.stack;
     const label = size ? `${position} of ${size}` : `${position}`;
-    const title = size ? `Layer ${position} of ${size} in a stack` : `Layer ${position} in a stack`;
+    const title = stackLayerTitle(pr.stack);
     return `<span class="pull-rev-group pull-stack" title="${title}" aria-label="${title}">${iconStack()}<span class="pull-stack-slot">${label}</span></span>`;
   }
   if (pr.offBase) {
@@ -474,9 +525,9 @@ function stackPill(pr) {
 }
 
 // One cell so the narrow layout keeps both on the bottom row without widening the action column.
-function reviewsCell(pr, subTab) {
+function reviewsCell(pr, subTab, inStackBlock) {
   const yours = subTab === "reviews" ? yourReviewPill(pr) : "";
-  return `<td class="pull-reviews"><span class="pull-pills">${yours}${stackPill(pr)}${reviewerGroupsHtml(pr.reviewers)}${ciCell(pr.ci)}</span></td>`;
+  return `<td class="pull-reviews"><span class="pull-pills">${yours}${inStackBlock ? "" : stackPill(pr)}${reviewerGroupsHtml(pr.reviewers)}${ciCell(pr.ci)}</span></td>`;
 }
 
 function mergedAge(mergedAt, now = Date.now()) {
@@ -487,7 +538,7 @@ function mergedAge(mergedAt, now = Date.now()) {
   return `<span class="pull-merged-age" title="${title}">${escapeHtml(label)}</span>`;
 }
 
-function renderPullRow(pr, showAuthor, repo, subTab, slaDays) {
+function renderPullRow(pr, showAuthor, repo, subTab, slaDays, inStackBlock = false) {
   const atLimit = isAtWorkspaceLimit();
   const actionBtn = atLimit
     ? `<button class="agent-btn" title="Workspace limit reached" disabled>${claudeIcon()}</button>`
@@ -496,7 +547,7 @@ function renderPullRow(pr, showAuthor, repo, subTab, slaDays) {
   const statusCells = subTab === "merged"
     ? `<td class="pull-deploy">${mergedAge(pr.mergedAt)}${deployDots(pr.deploy, pr.repoTracked, pr.deployLinks)}</td>`
     : `<td class="pull-num">#${pr.number}</td>
-    ${reviewsCell(pr, subTab)}`;
+    ${reviewsCell(pr, subTab, inStackBlock)}`;
   const level = slaLevel(pr, slaDays);
   const rowClass = (level ? ` pull-row-sla-${level}` : "")
     + (subTab === "mine" && prIsReady(pr) ? " pull-row-mergeable" : "")
@@ -505,7 +556,7 @@ function renderPullRow(pr, showAuthor, repo, subTab, slaDays) {
   return `<tr class="pull-row${rowClass}"${rowTitle} onclick="openExternal('${escapeHtml(pr.url)}')">
     ${leadingCell}
     ${showAuthor ? `<td class="pull-author">${escapeHtml(pr.author)}</td>` : ""}
-    <td class="pull-title"><a class="pull-title-link" href="${escapeHtml(pr.url)}" target="_blank" rel="noopener" onclick="openExternalClick(event, '${escapeHtml(pr.url)}')"><span class="pull-number">#${pr.number}</span> <span class="pull-title-text">${escapeHtml(pr.title)}</span></a></td>
+    <td class="pull-title">${inStackBlock ? stackLayerBadge(pr) : ""}<a class="pull-title-link" href="${escapeHtml(pr.url)}" target="_blank" rel="noopener" onclick="openExternalClick(event, '${escapeHtml(pr.url)}')"><span class="pull-number">#${pr.number}</span> <span class="pull-title-text">${escapeHtml(pr.title)}</span></a></td>
     ${statusCells}
     <td class="row-action">${renderWorkspacePill(workspaceForUrl(state, pr.url))}${actionBtn}</td>
   </tr>`;
