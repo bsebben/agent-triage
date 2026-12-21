@@ -73,7 +73,7 @@ query($q: String!, $n: Int!, $after: String) {
         headRefName
         baseRefName
         stackEntry { position }
-        stack { size }
+        stack { id size }
         reviewDecision
         mergeStateStatus
         mergeCommit { oid }
@@ -595,7 +595,7 @@ function summarize(node) {
 export function stackInfo(node) {
   const position = node.stackEntry?.position;
   if (Number.isInteger(position)) {
-    return { stack: { position, size: node.stack?.size ?? null }, offBase: null };
+    return { stack: { id: node.stack?.id ?? null, position, size: node.stack?.size ?? null }, offBase: null };
   }
   const base = node.baseRefName;
   const defaultBranch = node.repository?.defaultBranchRef?.name;

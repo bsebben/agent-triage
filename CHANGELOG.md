@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.94.0] - 2026-12-21
+
+### Added
+
+- PRs that belong to the same GitHub stack are now boxed together in the Pull Requests tab, in stack order, with numbered layers. A stacked PR with no other layer in the list keeps its "1 of 3" pill.
+
 ## [1.93.0] - 2026-12-18
 
 ### Added

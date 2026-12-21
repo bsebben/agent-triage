@@ -1369,6 +1369,52 @@ body.shift-held .row-workspace-link.closable .pill-label-dangerous { display: in
   .pulls-table .pull-row-sla-red:has(.pull-reviews) { box-shadow: inset 3px 0 0 var(--clr-error); }
 }
 
+/* PRs of one stack share a box, with numbered layers joined by a rail in the left gutter. */
+.pull-stack-block {
+  margin: 4px 0 10px;
+  padding: 6px 4px 2px 28px;
+  border: 1px solid color-mix(in srgb, var(--clr-running) 40%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--clr-running) 7%, transparent);
+}
+.pull-stack-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: -20px;
+  padding-bottom: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+.pull-stack-block .pull-row { position: relative; }
+.pull-stack-layer {
+  position: absolute;
+  left: -23px;
+  top: calc(50% - 9px);
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--clr-running);
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+  color: var(--text);
+}
+/* The rail stops at each badge instead of running behind it, so it can't show through a
+   draft row's faded badge. The 3px overhang bridges half of the gap between rows. */
+.pull-stack-block .pull-row:not(:first-child)::before,
+.pull-stack-block .pull-row:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: -15px;
+  width: 2px;
+  background: color-mix(in srgb, var(--clr-running) 60%, transparent);
+}
+.pull-stack-block .pull-row:not(:first-child)::before { top: -3px; bottom: calc(50% + 9px); }
+.pull-stack-block .pull-row:not(:last-child)::after { top: calc(50% + 9px); bottom: -3px; }
+
 .pull-deploy { white-space: nowrap; width: 1px; padding: 6px 4px; text-align: center; }
 .pull-merged-age { margin-right: 6px; font-size: 11px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
 
