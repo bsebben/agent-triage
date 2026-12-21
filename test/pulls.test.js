@@ -1068,14 +1068,14 @@ describe("isMergeable", () => {
 describe("stackInfo", () => {
   const repo = { defaultBranchRef: { name: "main" } };
 
-  it("reports the id, slot and size of a PR in a native stack", () => {
-    const info = stackInfo({ baseRefName: "feature-a", repository: repo, stackEntry: { position: 2 }, stack: { id: "stack-a", size: 4 } });
-    assert.deepEqual(info, { stack: { id: "stack-a", position: 2, size: 4 }, offBase: null });
+  it("reports the id, slot, size and base branch of a PR in a native stack", () => {
+    const info = stackInfo({ baseRefName: "feature-a", repository: repo, stackEntry: { position: 2 }, stack: { id: "stack-a", size: 4, baseRefName: "main" } });
+    assert.deepEqual(info, { stack: { id: "stack-a", position: 2, size: 4, base: "main" }, offBase: null });
   });
 
-  it("has a null id and size when only the slot is known", () => {
+  it("has a null id, size and base when only the slot is known", () => {
     const info = stackInfo({ baseRefName: "feature-a", repository: repo, stackEntry: { position: 2 } });
-    assert.deepEqual(info.stack, { id: null, position: 2, size: null });
+    assert.deepEqual(info.stack, { id: null, position: 2, size: null, base: null });
   });
 
   it("does not flag a stacked PR for targeting a non-default base", () => {

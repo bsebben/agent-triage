@@ -18,7 +18,7 @@ for (const file of ["../public/workspace-links.js", "../public/pull-icons.js", "
 }
 const { filterGroupsByStatus, groupStacks, renderPullGroup } = sandbox;
 
-function pr(number, { stack, position, size = null, status = "open" } = {}) {
+function pr(number, { stack, position, size = null, base = "main", status = "open" } = {}) {
   return {
     number,
     title: `PR ${number}`,
@@ -26,7 +26,7 @@ function pr(number, { stack, position, size = null, status = "open" } = {}) {
     author: "someone",
     repoWithOwner: "example/my-project",
     branch: `branch-${number}`,
-    stack: position === undefined ? null : { id: stack ?? null, position, size },
+    stack: position === undefined ? null : { id: stack ?? null, position, size, base },
     status,
     ci: "none",
     reviewers: null,
@@ -40,7 +40,7 @@ function shape(prs) {
 }
 
 describe("groupStacks", () => {
-  it("orders a stack by position and places it where its first-sorted PR was", () => {
+  it("orders a stack with its base PR last and places it where its first-sorted PR was", () => {
     assert.deepEqual(shape([
       pr(1),
       pr(12, { stack: "a", position: 3 }),
@@ -48,7 +48,7 @@ describe("groupStacks", () => {
       pr(10, { stack: "a", position: 1 }),
       pr(11, { stack: "a", position: 2 }),
       pr(3),
-    ]), [{ prs: [1] }, { layers: [10, 11, 12] }, { prs: [2, 3] }]);
+    ]), [{ prs: [1] }, { layers: [12, 11, 10] }, { prs: [2, 3] }]);
   });
 
   it("keeps two interleaved stacks in one repo separate", () => {
@@ -57,7 +57,7 @@ describe("groupStacks", () => {
       pr(10, { stack: "a", position: 1 }),
       pr(20, { stack: "b", position: 1 }),
       pr(11, { stack: "a", position: 2 }),
-    ]), [{ layers: [20, 21] }, { layers: [10, 11] }]);
+    ]), [{ layers: [21, 20] }, { layers: [11, 10] }]);
   });
 
   it("leaves a stacked PR with no other listed layer as a normal row", () => {
@@ -81,8 +81,9 @@ describe("renderPullGroup with a stack", () => {
       const html = renderPullGroup(group, false, subTab, null);
       assert.equal(html.match(/class="pull-stack-block"/g).length, 1);
       assert.match(html, /Stack · 2 of 3 PRs/);
-      assert.match(html, /title="Layer 1 of 3 in a stack"[^>]*>1<[\s\S]*title="Layer 2 of 3 in a stack"[^>]*>2</);
-      assert.ok(html.indexOf("PR 10") < html.indexOf("PR 11"));
+      assert.match(html, /title="Layer 2 of 3 in a stack"[^>]*>2<[\s\S]*title="Layer 1 of 3 in a stack"[^>]*>1</);
+      assert.match(html, /PR 11<[\s\S]*PR 10<[\s\S]*class="pull-stack-base"[^>]*>main<[\s\S]*PR 1</);
+      assert.equal(html.match(/class="pull-stack-base"/g).length, 1);
       assert.doesNotMatch(html, /pull-stack-slot/);
       assert.match(html, /pulls-repo-count">\(3\)</);
     });
@@ -98,7 +99,7 @@ describe("renderPullGroup with a stack", () => {
     const html = renderPullGroup(filtered, false, "mine", null);
     assert.equal(html.match(/class="pull-stack-block"/g).length, 1);
     assert.match(html, /Stack · 2 of 3 PRs/);
-    assert.match(html, /title="Layer 1 of 3 in a stack"[\s\S]*title="Layer 3 of 3 in a stack"/);
+    assert.match(html, /title="Layer 3 of 3 in a stack"[\s\S]*title="Layer 1 of 3 in a stack"/);
     assert.doesNotMatch(html, /PR 11/);
   });
 
@@ -108,7 +109,7 @@ describe("renderPullGroup with a stack", () => {
       ...pr(9 + position, { status: "merged" }),
       ...stackInfo({ baseRefName: "main", repository, stackEntry: { position }, stack: { id: "a", size: 3 } }),
     }));
-    assert.deepEqual(shape(prs), [{ layers: [10, 11, 12] }]);
+    assert.deepEqual(shape(prs), [{ layers: [12, 11, 10] }]);
     const html = renderPullGroup({ repo: "my-project", prs }, false, "merged", null);
     assert.equal(html.match(/class="pull-stack-block"/g).length, 1);
     assert.match(html, /Stack · 3 PRs/);
@@ -119,9 +120,14 @@ describe("renderPullGroup with a stack", () => {
     assert.match(renderPullGroup({ repo: "my-project", prs }, false, "mine", null), /Stack · 2 PRs/);
   });
 
+  it("escapes the branch the stack merges into", () => {
+    const prs = layers.map((p) => ({ ...p, stack: { ...p.stack, base: "release/<b>" } }));
+    assert.match(renderPullGroup({ repo: "my-project", prs }, false, "mine", null), /class="pull-stack-base"[^>]*>release\/&lt;b&gt;</);
+  });
+
   it("keeps the slot pill and no box for a lone stacked PR", () => {
     const html = renderPullGroup({ repo: "my-project", prs: [layers[0]] }, false, "mine", null);
-    assert.doesNotMatch(html, /pull-stack-block|pull-stack-layer/);
+    assert.doesNotMatch(html, /pull-stack-block|pull-stack-layer|pull-stack-base/);
     assert.match(html, /pull-stack-slot">2 of 3</);
   });
 });
