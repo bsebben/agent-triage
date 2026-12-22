@@ -1,0 +1,32 @@
+[
+  {
+    "authenticated": false,
+    "connected": true,
+    "connecting": false,
+    "enabled": true,
+    "headers": { "x-api-key": "••••rD (35 chars)" },
+    "health": { "admin_state": "enabled", "level": "healthy", "summary": "Connected (25 tools)" },
+    "id": "ExampleServer",
+    "name": "ExampleServer",
+    "protocol": "http",
+    "quarantine": { "blocked_count": 0, "changed_count": 2, "pending_count": 0 },
+    "quarantined": false,
+    "reconnect_count": 0,
+    "status": "ready",
+    "tool_count": 25
+  },
+  {
+    "authenticated": false,
+    "connected": true,
+    "connecting": false,
+    "enabled": true,
+    "health": { "admin_state": "enabled", "level": "healthy", "summary": "Connected (13 tools)" },
+    "id": "OtherServer",
+    "name": "OtherServer",
+    "protocol": "http",
+    "quarantined": false,
+    "reconnect_count": 0,
+    "status": "ready",
+    "tool_count": 13
+  }
+]

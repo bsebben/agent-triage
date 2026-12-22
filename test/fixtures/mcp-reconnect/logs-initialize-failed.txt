@@ -1,0 +1,5 @@
+2026-12-22 08:30:01 [INFO] 2026-12-22T08:30:01.100-06:00 | INFO | managed/client.go:1105 | Starting CallTool operation | {"server": "ExampleServer", "tool_name": "get_build"}
+2026-12-22 08:30:02 [WARN] 2026-12-22T08:30:02.210-06:00 | WARN | managed/client.go:402 | MCP initialize JSON-RPC call failed | {"server": "ExampleServer", "error": "Authorization: Bearer abc123secretvalue rejected"}
+2026-12-22 08:30:02 [WARN] 2026-12-22T08:30:02.300-06:00 | WARN | oauth/discovery.go:88 | OAuth discovery found no metadata | {"server": "ExampleServer"}
+2026-12-22 08:30:02 [ERROR] 2026-12-22T08:30:02.420-06:00 | ERROR | managed/client.go:410 | OAuth authentication required | {"server": "ExampleServer"}
+2026-12-22 08:30:03 [INFO] 2026-12-22T08:30:03.000-06:00 | INFO | upstream/manager.go:77 | Retry scheduled | {"server": "ExampleServer"}
