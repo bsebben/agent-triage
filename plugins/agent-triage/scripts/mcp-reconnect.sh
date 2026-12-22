@@ -54,9 +54,8 @@ command -v jq >/dev/null 2>&1 || { echo "jq is required" >&2; exit 2; }
 
 now=$(date +%s)
 
-# One server's class. connected is the only health signal that matters for a restart; the rest picks
-# why it is down. A real OAuth server has a client_id or a token record, or says sign-in is required
-# without any static credential header (the shape of a header-keyed server's false "Pending Auth").
+# A header-keyed server also reports "sign-in required" when it is merely stuck, so only a client_id,
+# a token record, or sign-in required with no static header counts as real OAuth.
 # shellcheck disable=SC2016
 classify_prog='
   def real_oauth: ((.oauth.client_id // "") != "")

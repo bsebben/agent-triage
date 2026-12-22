@@ -10,8 +10,7 @@ const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 const SCRIPT = join(ROOT, "plugins/agent-triage/scripts/mcp-reconnect.sh");
 const FIXTURES = join(ROOT, "test/fixtures/mcp-reconnect");
 
-// Behaves like the mcpproxy CLI: `list` shows the "before" file until a restart has happened, then the
-// "after" file. Every call is logged so tests can assert exactly what the helper ran.
+// `list` serves the "before" fixture until a restart happens, then the "after" one; every call is logged.
 const STUB = `#!/bin/bash
 echo "$*" >> "$STUB_CALLS"
 case "$1 $2" in
