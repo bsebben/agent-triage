@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.96.0] - 2026-12-22
+
+### Changed
+
+- Pinned repos and workspaces now open in a popover under their pill. The open pill is highlighted, the other pills and the dashboard behind it are dimmed, and clicking outside or pressing Esc closes it. Only one opens at a time.
+
 ## [1.95.0] - 2026-12-21
 
 ### Changed

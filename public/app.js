@@ -403,6 +403,11 @@ document.addEventListener("click", (e) => {
   collapsedGroups.add("Dismissed");
 });
 
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+  closePinnedPopover();
+});
+
 function syncShiftKey(e) {
   document.body.classList.toggle("shift-held", e.shiftKey);
 }
@@ -476,6 +481,7 @@ document.querySelector(".tabs").addEventListener("click", (e) => {
   document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
   btn.classList.add("active");
   activeTab = btn.dataset.tab;
+  openPin = null;
   render();
 });
 
