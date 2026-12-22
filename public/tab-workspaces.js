@@ -9,9 +9,8 @@ const autoExpandedGroups = new Set();
 // auto-expanding while they still hold the active tab, so the click sticks.
 const userCollapsedActiveGroups = new Set();
 const refreshingWorkspaces = new Set();
-// Repo roots whose pinned group pill the user expanded. In memory only, so a
-// reload starts with every group collapsed.
-const expandedPinnedRepos = new Set();
+// Key of the pill whose popover is open: "repo:<root>" or "ws:<workspaceId>".
+let openPin = null;
 let refreshAllInFlight = false;
 
 function saveCollapseState() {
@@ -83,6 +82,10 @@ function renderWorkspaces() {
   saveCollapseState();
   expandActiveGroup();
 
+  // The poll rebuilds the DOM, so carry the popover's scroll across it.
+  const priorPopover = queue.querySelector(".pin-popover");
+  const popoverScroll = priorPopover && priorPopover.dataset.pin === openPin ? priorPopover.scrollTop : 0;
+
   let html = workspaceLimitBanner();
 
   const disabledAttr = atLimit ? " disabled" : "";
@@ -137,6 +140,8 @@ function renderWorkspaces() {
   }
 
   queue.innerHTML = html;
+  const popover = queue.querySelector(".pin-popover");
+  if (popover) popover.scrollTop = popoverScroll;
 }
 
 let recentMenuOpen = false;
@@ -181,34 +186,38 @@ function renderHostControl(host) {
 
 function renderPinnedStrip(pinned, pinnedRepos = []) {
   if (pinned.length === 0 && pinnedRepos.length === 0) return "";
+  const openRepo = pinnedRepos.find((g) => openPin === `repo:${g.repoRoot}`);
+  const openWorkspace = pinned.find((i) => openPin === `ws:${i.workspaceId}`);
+  if (!openRepo && !openWorkspace) openPin = null;
   const groupPills = pinnedRepos
     .map((g) => {
-      const expanded = expandedPinnedRepos.has(g.repoRoot) ? " expanded" : "";
+      const open = g === openRepo ? " open" : "";
       const active = g.items.some((i) => i.workspaceSelected) ? " active" : "";
       const empty = g.items.length === 0 ? " empty" : "";
       const awaiting = g.awaiting > 0;
       const dot = awaiting ? `<span class="pin-badge" aria-hidden="true"></span>` : "";
       const label = awaiting ? `${g.repoRoot} (waiting on you)` : g.repoRoot;
       const badge = g.attention > 0 ? `<span class="pin-attention">${g.attention}</span>` : "";
-      return `<button class="pin-pill pin-group-pill${expanded}${active}${empty}${awaiting ? " awaiting" : ""}" type="button" data-repo-root="${escapeHtml(g.repoRoot)}" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}" onclick="togglePinnedRepo(this.dataset.repoRoot)">${dot}${escapeHtml(g.title)} · ${g.items.length}${badge}</button>`;
+      return `<button class="pin-pill pin-group-pill${open}${active}${empty}${awaiting ? " awaiting" : ""}" type="button" data-repo-root="${escapeHtml(g.repoRoot)}" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}" aria-expanded="${open ? "true" : "false"}" onclick="togglePinnedRepo(this.dataset.repoRoot)">${dot}${escapeHtml(g.title)} · ${g.items.length}${badge}</button>`;
     })
     .join("");
   const pills = pinned
     .map((i) => {
       const title = i.workspaceTitle || "Unknown";
+      const open = i === openWorkspace ? " open" : "";
       const active = i.workspaceSelected ? " active" : "";
       const awaiting = i.awaiting && !i.workspaceSelected;
       const badge = awaiting ? `<span class="pin-badge" aria-hidden="true"></span>` : "";
       const label = awaiting ? `${title} (waiting on you)` : title;
-      return `<button class="pin-pill${active}${awaiting ? " awaiting" : ""}" type="button" data-workspace-id="${escapeHtml(i.workspaceId)}" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}" onclick="focusAgent(this.dataset.workspaceId)">${badge}<span class="pin-title">${escapeHtml(title)}</span></button>`;
+      return `<button class="pin-pill${open}${active}${awaiting ? " awaiting" : ""}" type="button" data-workspace-id="${escapeHtml(i.workspaceId)}" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}" aria-expanded="${open ? "true" : "false"}" onclick="togglePinnedWorkspace(this.dataset.workspaceId)">${badge}<span class="pin-title">${escapeHtml(title)}</span></button>`;
     })
     .join("");
   const disabledAttr = isAtWorkspaceLimit() ? " disabled" : "";
-  const expandedGroups = pinnedRepos
-    .filter((g) => expandedPinnedRepos.has(g.repoRoot))
-    .map((g) => {
-      const cwd = escapeHtml(g.repoRoot);
-      return `<div class="pin-group">
+  let popover = "";
+  if (openRepo) {
+    const g = openRepo;
+    const cwd = escapeHtml(g.repoRoot);
+    popover = `<div class="pin-popover" data-pin="${escapeHtml(openPin)}" role="dialog" aria-label="${escapeHtml(g.title)}">
       <div class="pin-group-header"><span class="pin-group-title" title="${cwd}">${escapeHtml(g.title)}</span>
         <span class="group-actions">
           <button class="btn-group-add btn-new-session" data-cwd="${cwd}" onclick="newSession(this.dataset.cwd, event.shiftKey)" data-tip="New Session" data-tip-dangerous="New Session (dangerously)"${disabledAttr}>${claudeIcon()}</button>
@@ -218,19 +227,34 @@ function renderPinnedStrip(pinned, pinnedRepos = []) {
       </div>
       ${g.items.length === 0 ? `<div class="pin-group-empty">No open workspaces</div>` : g.items.map((i) => renderCard(i, { isGroupMember: true })).join("")}
     </div>`;
-    })
-    .join("");
-  const open = pinned.find((i) => i.workspaceSelected);
-  return `<div class="pinned-strip">
-    <div class="pin-pills"><span class="pin-label">Pinned</span>${groupPills}${pills}</div>
-    ${expandedGroups}
-    ${open ? renderCard(open, { isPinned: true }) : ""}
+  } else if (openWorkspace) {
+    popover = `<div class="pin-popover" data-pin="${escapeHtml(openPin)}" role="dialog" aria-label="${escapeHtml(openWorkspace.workspaceTitle || "Unknown")}">${renderCard(openWorkspace, { isPinned: true })}</div>`;
+  }
+  const scrim = popover ? `<div class="pin-scrim" onclick="closePinnedPopover()"></div>` : "";
+  return `<div class="pinned-strip${popover ? " has-open" : ""}">
+    ${scrim}
+    <div class="pin-anchor">
+      <div class="pin-pills"><span class="pin-label">Pinned</span>${groupPills}${pills}</div>
+      ${popover}
+    </div>
   </div>`;
 }
 
 function togglePinnedRepo(repoRoot) {
-  if (expandedPinnedRepos.has(repoRoot)) expandedPinnedRepos.delete(repoRoot);
-  else expandedPinnedRepos.add(repoRoot);
+  openPin = openPin === `repo:${repoRoot}` ? null : `repo:${repoRoot}`;
+  render();
+}
+
+function togglePinnedWorkspace(workspaceId) {
+  const key = `ws:${workspaceId}`;
+  openPin = openPin === key ? null : key;
+  render();
+  if (openPin === key) focusAgent(workspaceId);
+}
+
+function closePinnedPopover() {
+  if (!openPin) return;
+  openPin = null;
   render();
 }
 
