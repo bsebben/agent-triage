@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.96.0] - 2026-12-22
+
+### Added
+
+- `scripts/mcp-reconnect.sh` in the plugin restarts an mcpproxy upstream that is stuck disconnected (for example "Pending Auth" after a failed initialize), once per server and never inside a 10-minute cooldown. Real OAuth sign-ins, quarantined and disabled servers are reported for a human instead, and held tools are reported, never approved. It has a `--dry-run` mode.
+- pr-steward runs the helper once when an mcpproxy tool call fails with "not connected (state: Pending Auth)", retries the call, and only then tells you.
+
 ## [1.95.0] - 2026-12-21
 
 ### Changed

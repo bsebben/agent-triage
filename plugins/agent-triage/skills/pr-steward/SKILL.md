@@ -94,6 +94,14 @@ Evidence rule: only a failure whose logs name a concrete cause (failing test, li
 4. Maximum 2 attempts per distinct failure (same check name and same error). After that: report `blocked`, send a `PushNotification` if available, stop trying that failure.
 5. If a local pre-push review tool is on `PATH`, run it before pushing a code change and fix its blockers and majors first. If none is installed, skip silently.
 
+### MCP tool failures
+
+When a call through mcpproxy (the Buildkite MCP for CI logs, for example) fails with `Server '<name>' is not connected (state: Pending Auth)`:
+
+1. If you have not yet run the helper for `<name>` in this watch, run `bash ${CLAUDE_PLUGIN_ROOT}/scripts/mcp-reconnect.sh --server <name>` once and retry the failed call once, following `${CLAUDE_PLUGIN_ROOT}/docs/mcp-reconnect.md`.
+2. Remember that you ran it for `<name>`. Never run it again for the same server in this watch, whatever the outcome; the helper also refuses to restart a server twice within its cooldown, so a second watcher event cannot cause a restart loop.
+3. If the outcome is not `reconnected`, `healthy` or `connecting`, or the retry fails again, tell the user once what the helper reported (including `action`, such as a browser sign-in) and treat the CI diagnosis that needed the call as unknown. Do not ask the user to restart mcpproxy; never restart it yourself.
+
 ### Comments
 
 Only unresolved Blocker and Major findings are worked. Minor findings and nits are listed in one summary reply and left untouched, unless the fix is tiny and clearly correct.
@@ -155,5 +163,6 @@ What blocks `GOOD TO GO`: a failing or still-running non-gate check, a conflict,
 
 ## Related
 
+- `${CLAUDE_PLUGIN_DATA}/mcp-reconnect.tsv` records when `scripts/mcp-reconnect.sh` last restarted an mcpproxy server, so no server is restarted twice inside its cooldown. Written by the script, safe to delete.
 - `${CLAUDE_PLUGIN_DATA}/repo-policy.json` caches which repo and base branch pairs require an up-to-date branch (see Up-to-date policy). Written by the skill, safe to delete.
 - `${CLAUDE_PLUGIN_DATA}/gates.txt` lists approval-gate checks (never fixed). It is optional, user-owned and survives plugin updates. Create it when a new gate is confirmed, one glob per line. `gates.example.txt` next to this file is the template.
