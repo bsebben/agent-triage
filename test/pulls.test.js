@@ -32,6 +32,8 @@ import {
   summarizeReviewers,
   formatThreadCount,
   resolveViewerLogin,
+  ciStatus,
+  summarize,
 } from "../src/tabs/pulls.js";
 
 const fulfilled = (value) => ({ status: "fulfilled", value });
@@ -1092,5 +1094,60 @@ describe("stackInfo", () => {
 
   it("never flags a PR when the default branch is unknown", () => {
     assert.deepEqual(stackInfo({ baseRefName: "feature-a", repository: {} }), { stack: null, offBase: null });
+  });
+});
+
+describe("ciStatus", () => {
+  const passingRun = { name: "unit-tests", status: "COMPLETED", conclusion: "SUCCESS" };
+  const failingRun = { name: "lint", status: "COMPLETED", conclusion: "FAILURE" };
+  const gateRun = { name: "org/approval-gate", status: "COMPLETED", conclusion: "FAILURE" };
+  const gateStatus = { context: "ci/approval-gate", state: "FAILURE" };
+
+  it("counts every check when nothing is ignored", () => {
+    assert.equal(ciStatus([passingRun, gateRun]), "failing");
+    assert.equal(ciStatus([passingRun, gateStatus], []), "failing");
+    assert.equal(ciStatus([]), "none");
+  });
+
+  it("ignores a check run by name and a commit status by context", () => {
+    assert.equal(ciStatus([passingRun, gateRun, gateStatus], ["org/approval-gate", "ci/approval-gate"]), "passing");
+  });
+
+  it("ignores a pending gate", () => {
+    assert.equal(ciStatus([passingRun, { ...gateStatus, state: "PENDING" }], ["ci/approval-gate"]), "passing");
+  });
+
+  it("still reports failures from other checks", () => {
+    assert.equal(ciStatus([failingRun, gateRun], ["org/approval-gate"]), "failing");
+  });
+
+  it("matches the whole name only", () => {
+    assert.equal(ciStatus([gateRun], ["approval-gate", "org/approval"]), "failing");
+  });
+
+  it("is none when every check is ignored", () => {
+    assert.equal(ciStatus([gateRun], ["org/approval-gate"]), "none");
+  });
+});
+
+describe("summarize with ignoredChecks", () => {
+  const node = (gateState) => ({
+    mergeStateStatus: "BLOCKED",
+    reviewDecision: "APPROVED",
+    commits: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes: [
+      { name: "unit-tests", status: "COMPLETED", conclusion: "SUCCESS" },
+      { context: "org/approval-gate", state: gateState },
+    ] } } } }] },
+  });
+  const options = { ignoredChecks: ["org/approval-gate"] };
+
+  it("drops the ignored check from ci without calling a gated PR ready to merge", () => {
+    const pr = summarize(node("FAILURE"), options);
+    assert.equal(pr.ci, "passing");
+    assert.equal(pr.mergeable, false);
+  });
+
+  it("is ready to merge once the ignored check passes", () => {
+    assert.equal(summarize(node("SUCCESS"), options).mergeable, true);
   });
 });

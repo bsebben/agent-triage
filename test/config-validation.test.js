@@ -6,6 +6,7 @@ import { buildSchema, validateConfig } from "../src/config.js";
 
 const tabDefaults = {
   tasks: { enabled: false, maxAgeDays: 0, expireBehavior: "hide" },
+  pulls: { ignoredChecks: [] },
 };
 
 describe("validateConfig", () => {
@@ -59,6 +60,13 @@ describe("validateConfig", () => {
   it("warns about a type mismatch", () => {
     const warnings = validateConfig({ port: "seven" }, schema);
     assert.ok(warnings.some((w) => w.key === "port"));
+  });
+
+  it("accepts a list for an array field and warns about anything else", () => {
+    assert.equal(schema["tabs.pulls.ignoredChecks"].type, "array");
+    assert.deepEqual(validateConfig({ tabs: { pulls: { ignoredChecks: ["org/approval-gate"] } } }, schema), []);
+    const warnings = validateConfig({ tabs: { pulls: { ignoredChecks: "org/approval-gate" } } }, schema);
+    assert.ok(warnings.some((w) => w.key === "tabs.pulls.ignoredChecks"));
   });
 
   it("never throws", () => {

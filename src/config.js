@@ -34,6 +34,7 @@ export const FIELD_META = {
   "tabs.pulls.deployStatus":    { type: "boolean", description: "Show deploy-status dots on merged PRs. Requires a deploy-status API URL (deployStatusUrl or the DEPLOY_STATUS_API_URL env var); off when neither is set." },
   "tabs.pulls.deployStatusUrl": { type: "string", nullable: true, description: "Base URL of the deploy-status API used to populate merged-PR deploy dots (or set DEPLOY_STATUS_API_URL env var). Leave null to disable." },
   "tabs.pulls.offBaseComment":  { type: "string", nullable: true, description: "Review comment submitted by the drawer's 'Suggest a stack' action on PRs that target a non-default branch without being in a stack (or set OFF_BASE_COMMENT env var). Leave null to hide the action." },
+  "tabs.pulls.ignoredChecks":   { type: "array", description: "Names of checks to leave out of a PR's CI status, such as approval gates that stay red until someone reviews. JSON array of exact names, e.g. [\"org/approval-gate\"]." },
   "tabs.pulls.slaDays":        { type: "number", nullable: true, description: "SLA (in days) for open PRs in the Mine/Reviews tabs. Rows are tinted yellow/orange/red at 50%/75%/100% of this SLA, measured from when the PR was marked ready for review (or created, if never a draft). Draft PRs are never colored. Leave null to disable." },
   "tabs.tickets.excludeProjects":    { type: "string", nullable: true, description: "Comma-separated Jira project keys to hide (e.g. \"USPUDU, BBO\")" },
   "tabs.tickets.pillStatuses":       { type: "string", nullable: true, description: "Comma-separated Jira statuses that get an opt-in filter pill and are left out of the default view (e.g. \"Backlog, Acceptance\"). A pill only appears when a ticket has that status. Leave null for none." },
@@ -51,6 +52,7 @@ function inferType(value) {
   if (value === null || value === undefined) return "string";
   if (typeof value === "boolean") return "boolean";
   if (typeof value === "number") return "number";
+  if (Array.isArray(value)) return "array";
   return "string";
 }
 
@@ -152,6 +154,8 @@ export function validateConfig(raw, schema) {
       warnings.push({ key, message: `"${key}" must be a number (got ${typeof value}).` });
     } else if (entry.type === "boolean" && typeof value !== "boolean") {
       warnings.push({ key, message: `"${key}" must be a boolean (got ${typeof value}).` });
+    } else if (entry.type === "array" && !Array.isArray(value)) {
+      warnings.push({ key, message: `"${key}" must be a list (got ${typeof value}).` });
     }
   }
 

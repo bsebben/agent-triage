@@ -1,5 +1,5 @@
 {
-  "configVersion": 6,
+  "configVersion": 7,
   "port": 7777,
   "defaultDirectory": "~/workspace",
   "maxSessions": null,
@@ -24,7 +24,8 @@
       "deployStatus": true,
       "deployStatusUrl": null,
       "slaDays": 2,
-      "offBaseComment": null
+      "offBaseComment": null,
+      "ignoredChecks": []
     },
     "tasks": {}
   }

@@ -95,6 +95,19 @@ export const migrations = [
       };
     },
   },
+  {
+    version: 7,
+    describe: "add tabs.pulls.ignoredChecks (empty list)",
+    migrate(cfg) {
+      return {
+        ...cfg,
+        tabs: {
+          ...cfg.tabs,
+          pulls: { ignoredChecks: [], ...cfg.tabs?.pulls },
+        },
+      };
+    },
+  },
 ];
 
 export const CURRENT_CONFIG_VERSION = migrations.length;
