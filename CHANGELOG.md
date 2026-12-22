@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.97.0] - 2026-12-22
+
+### Added
+
+- `tabs.pulls.ignoredChecks` lists checks to leave out of a PR's CI status in the Pull Requests tab, so an approval gate waiting on a review no longer shows as failing CI. Empty by default; edit it in Settings or `config.json`.
+
 ## [1.96.0] - 2026-12-22
 
 ### Changed

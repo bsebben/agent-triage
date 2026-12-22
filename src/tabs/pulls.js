@@ -23,6 +23,9 @@ export const defaults = {
   // Comment text for the "use a stack" action on PRs aimed at a non-default base (or set
   // OFF_BASE_COMMENT). Null hides the action. Never hardcode it: this repository is public.
   offBaseComment: null,
+  // Names of checks left out of the CI status, e.g. approval gates that stay red until
+  // someone reviews. Exact match on a check run's name or a commit status's context.
+  ignoredChecks: [],
 };
 
 // Base URL of the deploy-status API, resolved at init() from config or the
@@ -89,7 +92,7 @@ query($q: String!, $n: Int!, $after: String) {
                 contexts(first: 50) {
                   nodes {
                     ... on CheckRun { name conclusion status checkSuite { app { slug } } }
-                    ... on StatusContext { state }
+                    ... on StatusContext { context state }
                   }
                 }
               }
@@ -554,7 +557,7 @@ async function searchPrs(queries, filter, sortFn) {
   for (const node of nodes) {
     const repo = node.repository.nameWithOwner;
     if (orgFilter && !orgFilter.includes(repo.split("/")[0])) continue;
-    const pr = summarize(node);
+    const pr = summarize(node, { ignoredChecks: cfg.ignoredChecks });
     if (!filter(pr)) continue;
     entries.push([repo.split("/")[1], pr]);
   }
@@ -562,11 +565,12 @@ async function searchPrs(queries, filter, sortFn) {
   return groupByRepo(entries, sortFn);
 }
 
-function summarize(node) {
+export function summarize(node, { ignoredChecks = [] } = {}) {
   const checks = node.commits?.nodes?.[0]?.commit?.statusCheckRollup?.contexts?.nodes || [];
   const trunk = trunkQueueState(checks);
   const status = prStatus(node, trunk);
-  const ci = ciStatus(checks.filter((c) => !isTrunkQueueCheck(c)));
+  const ciChecks = checks.filter((c) => !isTrunkQueueCheck(c));
+  const ci = ciStatus(ciChecks, ignoredChecks);
   return {
     number: node.number,
     title: node.title,
@@ -579,7 +583,8 @@ function summarize(node) {
     mergeCommitOid: node.mergeCommit?.oid || null,
     repoWithOwner: node.repository?.nameWithOwner || "",
     isDraft: node.isDraft,
-    mergeable: isMergeable(node, { status, ci }),
+    // An ignored gate can still block the merge, so readiness looks at every check.
+    mergeable: isMergeable(node, { status, ci: ciStatus(ciChecks) }),
     author: node.author?.login || "",
     status,
     ci,
@@ -762,10 +767,10 @@ export function formatThreadCount(count, truncated) {
   return truncated ? `${count}+` : String(count);
 }
 
-function ciStatus(checks) {
-  if (checks.length === 0) return "none";
+export function ciStatus(checks, ignoredChecks = []) {
+  const ignored = new Set(ignoredChecks);
   const meaningful = checks.filter((c) =>
-    c.conclusion !== "SKIPPED" && c.conclusion !== "NEUTRAL" && c.state !== "EXPECTED"
+    !ignored.has(c.name ?? c.context) && c.conclusion !== "SKIPPED" && c.conclusion !== "NEUTRAL" && c.state !== "EXPECTED"
   );
   if (meaningful.length === 0) return "none";
   const hasIncomplete = meaningful.some((c) => c.status === "IN_PROGRESS" || c.status === "QUEUED" || c.state === "PENDING");

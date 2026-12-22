@@ -31,6 +31,17 @@ function renderField(key, entry, rawValue, resolvedValue) {
       </div>`;
   }
 
+  if (entry.type === "array") {
+    return `
+      <div class="config-field">
+        <label class="config-field-label" for="${id}">${escapeHtml(label)}</label>
+        <input type="text" id="${id}" data-key="${key}" data-type="array"
+          value="${escapeHtml(JSON.stringify(rawValue ?? entry.default))}"
+          placeholder="JSON array">
+        ${entry.description ? `<span class="config-field-desc">${entry.description}</span>` : ""}
+      </div>`;
+  }
+
   const inputType = entry.type === "number" ? "number" : "text";
   const value = rawValue !== null && rawValue !== undefined ? rawValue : "";
   const placeholder = resolvedValue !== null && resolvedValue !== undefined
@@ -62,6 +73,31 @@ function setNestedValue(obj, dottedKey, value) {
   cur[parts[parts.length - 1]] = value;
 }
 
+// Returns undefined when the text isn't a JSON array.
+function parseArrayField(text, fallback) {
+  if (text === "") return fallback;
+  try {
+    const parsed = JSON.parse(text);
+    if (Array.isArray(parsed)) return parsed;
+  } catch {}
+  return undefined;
+}
+
+function reportInvalidArrayField(schema) {
+  for (const [key, entry] of Object.entries(schema)) {
+    if (entry.type !== "array") continue;
+    const el = document.querySelector(`[data-key="${key}"]`);
+    if (!el) continue;
+    const invalid = parseArrayField(el.value.trim(), entry.default) === undefined;
+    el.setCustomValidity(invalid ? 'Enter a JSON array, e.g. ["a", "b"]' : "");
+    if (invalid) {
+      el.reportValidity();
+      return true;
+    }
+  }
+  return false;
+}
+
 function collectFormValues(schema) {
   const config = {};
   for (const [key, entry] of Object.entries(schema)) {
@@ -74,6 +110,11 @@ function collectFormValues(schema) {
     }
 
     const raw = el.value.trim();
+    if (entry.type === "array") {
+      setNestedValue(config, key, parseArrayField(raw, entry.default));
+      continue;
+    }
+
     if (raw === "" && entry.nullable) {
       setNestedValue(config, key, null);
     } else if (entry.type === "number") {
@@ -183,6 +224,7 @@ async function openConfigModal() {
 
   panel.querySelector("#config-cancel").addEventListener("click", () => closeConfigModal?.());
   panel.querySelector("#config-save").addEventListener("click", async () => {
+    if (reportInvalidArrayField(loadedSchema)) return;
     const configObj = collectFormValues(loadedSchema);
     sessionStorage.setItem("configSaved", "1");
     try {

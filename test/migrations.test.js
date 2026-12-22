@@ -109,3 +109,16 @@ describe("migration 5: tabs.tickets sweepRequireAcceptance", () => {
     assert.equal(result.tabs.tickets.sweepRequireAcceptance, true);
   });
 });
+
+describe("migration 7: tabs.pulls.ignoredChecks", () => {
+  it("adds an empty list and leaves other pulls fields alone", () => {
+    const result = runMigrations({ tabs: { pulls: { slaDays: 3 } } }, 6);
+    assert.deepEqual(result.tabs.pulls.ignoredChecks, []);
+    assert.equal(result.tabs.pulls.slaDays, 3);
+  });
+
+  it("keeps a user-set list", () => {
+    const result = runMigrations({ tabs: { pulls: { ignoredChecks: ["org/approval-gate"] } } }, 6);
+    assert.deepEqual(result.tabs.pulls.ignoredChecks, ["org/approval-gate"]);
+  });
+});
