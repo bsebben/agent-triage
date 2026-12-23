@@ -1081,7 +1081,7 @@ body.shift-held .row-workspace-link.closable .pill-label-dangerous { display: in
   position: absolute;
   top: calc(100% + 4px);
   right: 0;
-  z-index: 20;
+  z-index: 40;
   min-width: 260px;
   max-width: 340px;
   padding: 4px;
