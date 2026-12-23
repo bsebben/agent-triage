@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.97.1] - 2026-12-23
+
+### Fixed
+
+- The Recent menu on the Workspaces tab now opens on top of the pinned pills and their popover instead of behind them.
+
 ## [1.97.0] - 2026-12-22
 
 ### Added
